@@ -128,6 +128,25 @@ codex exec resume <thread-id> -o "$S/<task>-2.md" "<what is wrong, file:line, wh
 - `codex exec` cancels any MCP tool that needs approval: tools Codex uses unattended must be `approval_mode = "approve"` (skill `claude-lead` › setup).
 - Model and effort by tier (Model tiers): `-m <model> -c model_reasoning_effort=<effort>`; the plugin takes `--model` / `--effort`. The user naming a model wins.
 
+## Worker tasks
+
+Non-code work goes to the **worker** with the same brief (Goal, Context, Files / folders it may write, Done when, Report), the same lanes and the same review: the leader checks every output (opens the images, plays the audio, reads the storyboard against the script) before calling it done.
+
+What Codex can do as the worker (check again when its sandbox or tools change):
+
+| Task | Codex | Else |
+| --- | --- | --- |
+| Storyboards, scripts, labels, research notes from given sources | yes | — |
+| Create or redraw images | yes (its image tool) | — |
+| Pick and download from a site (stock sound, footage) | yes, in the user's Chrome via `playwright-chrome` | Claude in Chrome |
+| Fetch data or files from the network (APIs, datasets, `curl`) | only if the user turned on network for its sandbox | Claude fetches, puts the file in the folder, names it in the brief |
+| Render with local tools (ffmpeg, image scripts) | yes | — |
+| Render that launches a headless browser (e.g. Remotion, Puppeteer) | no (the sandbox blocks Chromium) | Claude renders |
+| Figma, Notion, deploys, artifacts | no | Claude |
+| Many tasks at once | yes, one Codex run per lane | — |
+
+A cloud session (Claude Code on the web) can't reach a local Codex: run the request on the user's machine when Codex is the worker.
+
 ## Quick fixes
 
 A small correction (spacing, a variant, copy, a few lines) that touches no risk marker: resume the thread that built that screen, low effort, one-line brief, in the background: `/codex:rescue --resume --write --effort low <file>:<line> — <what to change>. Run the typecheck and lint on the file. No docs, no commit.` (or `codex exec resume <thread-id> -c model_reasoning_effort=low ...` when it isn't the latest thread). Claude's check: the diff, typecheck, lint on the file, Codex's screenshot if visual; full checks before a commit.

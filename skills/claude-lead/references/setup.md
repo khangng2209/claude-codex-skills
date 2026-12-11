@@ -121,7 +121,7 @@ Codex works in its own tab group ("Codex"), not in your other tabs.
 
 ## 8. Switching roles
 
-Edit the two lines under "Roles (the switch)" in the skill (`Leader:` / `Coder:`). Nothing else changes: the hook and both agents read them.
+Ask the agent to change roles ("đổi vai", "cho Codex làm phim", "change roles"): it asks a short questionnaire (who leads, who codes, who does the non-code work, network for Codex) and writes the `Leader:` / `Coder:` / `Worker:` lines in the skill itself. Nothing else changes: the hook and both agents read them.
 
 - **Codex leads, Claude codes:** Codex calls `claude -p`, which needs the network and writes to `~/.claude`, so it runs outside Codex's sandbox and the user approves each call. Check first that `claude -p "Reply OK"` works in a terminal (a Claude subscription that is past due or signed out fails here even when the desktop app works).
 - **Claude leads, Claude codes:** no extra setup; the coders are Claude subagents at the tier `models.json` names.
