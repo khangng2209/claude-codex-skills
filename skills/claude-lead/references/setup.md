@@ -92,6 +92,10 @@ approval_mode = "approve"
 
 Tools to approve: `browser_navigate browser_navigate_back browser_snapshot browser_take_screenshot browser_click browser_type browser_hover browser_press_key browser_select_option browser_fill_form browser_drag browser_evaluate browser_wait_for browser_resize browser_console_messages browser_network_requests browser_network_request browser_handle_dialog browser_emulate_media browser_find browser_tabs browser_close`. Leave `browser_file_upload`, `browser_drop` and `browser_run_code_unsafe` unapproved.
 
+## 7. Codex in the user's Chrome (signed-in pages)
+
+Install the ChatGPT Chrome extension in **the same Chrome profile** as Claude in Chrome, sign in to ChatGPT there, and keep that profile's window open while Codex works. Codex then drives that profile's tabs (and its GitHub, staging, … sign-ins) through the extension. With the extension in another profile, or the ChatGPT app's browser host not running, Codex reports "browser access host unavailable" and must skip the step.
+
 ## Check
 
 - `codex exec --skip-git-repo-check -s read-only "From your global instructions only: who writes the code?" < /dev/null` → "Codex writes 100% of the code."
