@@ -94,7 +94,7 @@ Tools to approve: `browser_navigate browser_navigate_back browser_snapshot brows
 
 ## 7. Codex in the user's Chrome (signed-in pages)
 
-Install the ChatGPT Chrome extension in **the same Chrome profile** as Claude in Chrome, sign in to ChatGPT there, and keep that profile's window open while Codex works. Codex then drives that profile's tabs (and its GitHub, staging, … sign-ins) through the extension. With the extension in another profile, or the ChatGPT app's browser host not running, Codex reports "browser access host unavailable" and must skip the step.
+Install the ChatGPT Chrome extension in **the same Chrome profile** as Claude in Chrome and sign in there. It serves Codex runs started **inside the ChatGPT desktop app**: the app hands Codex the extension's bridge (`BROWSER_USE_ACCESS_*`). A Codex run started from the CLI (the plugin, `codex exec`) doesn't get it and reports "browser access host unavailable", so in Claude-led work Claude does the signed-in steps with Claude in Chrome.
 
 ## Check
 

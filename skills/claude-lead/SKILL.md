@@ -21,7 +21,7 @@ Claude writes code: no
 2. **Claude writes no code**, by the edit tools or by the shell (`sed -i`, `perl -pi`, redirects). While the switch above says `no`, the hook asks the user before Claude edits a code file.
 3. **Claude is the leader:** plans, splits the request into tasks by files, writes each brief, runs Codex, logs its threads, reviews the diff and Codex's UI evidence, runs the checks Codex can't, sends fixes back on the same thread, writes the docs, commits when the user asks, reports to the user.
 4. **Codex checks its own UI:** for a visible change, Codex opens the page with its Playwright MCP (or Chrome DevTools MCP), at the repo's viewport, and reports what it saw with screenshots and console errors. Claude reviews that evidence and re-checks what matters before saying "done".
-5. **One Chrome profile for both agents.** Pages behind the user's sign-ins (GitHub, staging, dashboards) are driven only in the user's own Chrome profile, the one Claude in Chrome uses. Codex reaches it through the ChatGPT Chrome extension, installed and signed in **in that same profile**; it never does a signed-in step in another profile or in a fresh signed-out browser (the Playwright / DevTools MCPs are for local and public pages). If the extension isn't reachable, Codex says so and skips the step; Claude does it with Claude in Chrome.
+5. **One Chrome profile for both agents.** Pages behind the user's sign-ins (GitHub, staging, dashboards) are driven only in the user's own Chrome profile, the one Claude in Chrome uses. When **Claude** calls Codex (plugin or `codex exec`), Codex can't drive that Chrome: the ChatGPT extension's bridge is handed to Codex only by the ChatGPT desktop app (Codex runs started inside the app), not to a CLI run. So in Claude-led work **Claude does the signed-in steps with Claude in Chrome**; Codex never does a signed-in step in another profile or a fresh signed-out browser (its Playwright / DevTools MCPs are for local and public pages). When the user runs Codex inside the ChatGPT app, it uses the ChatGPT extension installed in that same profile.
 6. **Claude keeps** what needs its own tools: Figma / Notion edits, deploys, artifacts, API calls that need the network (Codex's sandbox has none: `npm`, `npx`, `curl`, `gh` fail there). It names a capture in the brief for Codex to read.
 7. **Only exception:** a Codex round with no visible progress for **5 minutes** is stopped; Claude writes that code itself and tells the user in one line. Busy or queued is **not** stuck: open another lane.
 8. **Codex's report is never proof:** Claude reads the whole diff and runs the checks before saying "done".
@@ -32,7 +32,7 @@ When Claude Code calls you (plugin task or `codex exec`):
 - write the code the brief asks for, change only the files it allows, run the checks it names, then stop;
 - for a visible change, check it in the browser with the Playwright MCP: open the URL the brief gives, at its viewport, take screenshots of the states it lists, read the console; say the screenshot paths in the report. Don't start or stop the user's own dev server; use the port the brief names;
 - shell commands that launch a browser (Playwright scripts, some test runners) or need the network (`npm`, `npx`, `curl`) fail in your sandbox: use the MCP instead, and name any check you couldn't run;
-- a page behind the user's sign-in: only through the ChatGPT Chrome extension in the user's Chrome profile (the one Claude in Chrome uses); if it isn't reachable, report that and skip the step, never use a signed-out browser for it;
+- a page behind the user's sign-in: skip that step and say so (Claude does it in the user's Chrome profile); never use a signed-out browser for it. Only when you run inside the ChatGPT app may you use its Chrome extension, in the profile Claude in Chrome uses;
 - no commit, no push, no release, no deploy;
 - no docs (handoff notes, changelogs, decision logs, design notes) unless the brief names them;
 - never call Claude back (no `claude -p`);
@@ -123,7 +123,7 @@ A small correction (spacing, a variant, copy, a few lines) still goes to Codex, 
 
 ## Rule history
 
-- 2026-12-11: signed-in pages only in the user's Chrome profile that Claude in Chrome uses (Codex via the ChatGPT extension in that profile); network calls stay with Claude.
+- 2026-12-11: signed-in pages only in the user's Chrome profile that Claude in Chrome uses; in Claude-led work Claude does them (a CLI Codex run gets no Chrome bridge); network calls stay with Claude.
 - 2026-12-11: Codex checks its own UI with the Playwright MCP and reports screenshots; Claude reviews them.
 - 2026-12-11: bridge = OpenAI plugin `codex@openai-codex` first, `codex exec` for screenshots / a specific old thread.
 - 2026-12-11: Codex writes 100% of the code; this file locked as the only place of the rule (`~/.codex/AGENTS.md` symlinked here; hook asks before Claude edits code, driven by the "Claude writes code" switch; thread log).
