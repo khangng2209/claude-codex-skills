@@ -1,0 +1,4 @@
+interface:
+  display_name: "Worker Tasks"
+  short_description: "Delegate non-code work: images, storyboards, downloads, renders"
+  default_prompt: "Use $worker-tasks to hand this non-code work to the worker."

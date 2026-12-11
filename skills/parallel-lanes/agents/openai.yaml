@@ -1,0 +1,4 @@
+interface:
+  display_name: "Parallel Lanes"
+  short_description: "One git worktree per task, merged back as patches"
+  default_prompt: "Use $parallel-lanes to run these tasks side by side."

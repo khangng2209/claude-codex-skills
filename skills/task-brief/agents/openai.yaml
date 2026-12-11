@@ -1,0 +1,4 @@
+interface:
+  display_name: "Task Brief"
+  short_description: "Write a self-contained brief for the coder or worker"
+  default_prompt: "Use $task-brief to write the brief for this task."

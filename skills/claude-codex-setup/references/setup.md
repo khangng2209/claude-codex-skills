@@ -1,20 +1,19 @@
 # One-time setup on a machine
 
-**You don't do these by hand:** after `npx skills add`, Claude runs the bundled installer ([../scripts/install.sh](../scripts/install.sh)) on first use (skill › First use on a machine), or run `curl -fsSL https://raw.githubusercontent.com/khangng2209/claude-codex-skills/main/install.sh | bash`. It does steps 1–6 (and 7 with `--with-chrome`); the steps below say what it does.
+**You don't do these by hand:** after `npx skills add`, Claude runs the bundled installer ([../scripts/install.sh](../scripts/install.sh)) on first use (`$claude-codex-setup` › First use), or run `curl -fsSL https://raw.githubusercontent.com/khangng2209/claude-codex-skills/main/install.sh | bash`. It does steps 1–6 (and 7 with `--with-chrome`); the steps below say what it does.
 
 Needs: Claude Code, Node.js 18.18+, the Codex CLI (`npm install -g @openai/codex@latest`, then `codex login`).
 
-## 1. Install the skill
+## 1. Install the skills
 
 ```bash
-npx skills add khangng2209/claude-codex-skills --skill claude-lead --skill orchestration -g -a claude-code
+npx skills add khangng2209/claude-codex-skills --skill '*' -g -a claude-code -y
 ```
 
-To edit the rule later in one place, keep a clone of this repo and link it instead:
+To edit them later in one place, keep a clone of this repo and link every skill folder instead (the installer does this):
 
 ```bash
-ln -sfn "<clone>/skills/claude-lead" ~/.claude/skills/claude-lead
-ln -sfn "<clone>/skills/orchestration" ~/.claude/skills/orchestration
+for d in "<clone>"/skills/*/; do ln -sfn "${d%/}" ~/.claude/skills/"$(basename "$d")"; done
 ```
 
 ## 2. Codex reads the same file
@@ -31,7 +30,7 @@ An existing `~/.codex/AGENTS.md` (your own global Codex rules) is moved to a dat
 `~/.claude/CLAUDE.md`:
 
 ```markdown
-- **Who writes code, and how Claude and Codex work together:** only in skills `claude-lead` (the rule, LOCKED) and `orchestration` (the procedure). Load both before any code work.
+- **Who writes code, and how Claude and Codex work together:** only in skills `claude-lead` (the rule and the roles switch, LOCKED) and `orchestration` (the procedure, routing to the focused skills). Load both before any code work.
 - **One place per rule:** a working rule lives in one file; edit it there, everything else only points to it.
 ```
 
@@ -124,15 +123,11 @@ Codex works in its own tab group ("Codex"), not in your other tabs.
 
 ## 8. Switching roles
 
-Ask the agent to change roles ("đổi vai", "cho Codex làm phim", "change roles"): it asks a short questionnaire (who leads, who codes, who does the non-code work, network for Codex) and writes the `Leader:` / `Coder:` / `Worker:` lines in the skill itself. Nothing else changes: the hook and both agents read them.
-
-- **Codex leads, Claude codes:** Codex calls `claude -p`, which needs the network and writes to `~/.claude`, so it runs outside Codex's sandbox and the user approves each call. Check first that `claude -p "Reply OK"` works in a terminal (a Claude subscription that is past due or signed out fails here even when the desktop app works).
-- **Claude leads, Claude codes:** no extra setup; the coders are Claude subagents at the tier `models.json` names.
-- Models per tier: `skills/orchestration/models.json` (Codex ids are in `~/.codex/models_cache.json`).
+Skill `switch-roles` (a questionnaire; the agent writes the switch). Models per tier: skill `agent-bridge` › `models.json` (Codex ids are in `~/.codex/models_cache.json`).
 
 When something fails, or before the first led request on a machine: [troubleshooting.md](troubleshooting.md) (preflight, sign-in without the terminal, known errors).
 
 ## Check
 
-- `codex exec --skip-git-repo-check -s read-only "From your global instructions only: who writes the code?" < /dev/null` → "Codex writes 100% of the code."
+- `codex exec --skip-git-repo-check -s read-only "From your global instructions only: who writes the code?" < /dev/null` → the coder the switch names writes all the code.
 - Ask Claude to edit a `.ts` file: the hook asks you first.

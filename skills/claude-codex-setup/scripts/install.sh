@@ -56,7 +56,7 @@ fi
 if (( doctor )) && ! command -v python3 >/dev/null 2>&1; then
     printf '%s\n' '✗ 1. Tools — python3 is missing. Fix: install Python 3 to run the remaining checks.' \
         '0 ok, 0 warnings, 1 broken' \
-        "More fixes: ${HOME}/.claude/skills/claude-lead/references/troubleshooting.md"
+        "More fixes: ${HOME}/.claude/skills/claude-codex-setup/references/troubleshooting.md"
     exit 1
 fi
 
@@ -222,6 +222,43 @@ def link(path, target, note=""):
     if backup:
         record_backup(path, backup, note)
     return "done"
+
+
+def checkout_skills():
+    return [marker.parent for marker in sorted((repo / "skills").glob("*/SKILL.md")) if marker.is_file()]
+
+
+def configure_skill_links(skills):
+    directory = claude_dir / "skills"
+    if not skills and dry_run:
+        plan(f"link every skill from {repo / 'skills'} after cloning")
+        report("3", "Claude skill links", "planned")
+        return
+
+    statuses = [link(directory / skill.name, skill) for skill in skills]
+    stale = []
+    checkout_directory = (repo / "skills").resolve()
+    for path in sorted(directory.glob("*")):
+        if not path.is_symlink() or path.exists():
+            continue
+        try:
+            target = path.resolve()
+        except (OSError, RuntimeError):
+            continue
+        if checkout_directory not in target.parents or target.exists():
+            continue
+        if dry_run:
+            plan(f"remove stale skill link {path}")
+        else:
+            path.unlink()
+        stale.append(path.name)
+    status = next((status for status in statuses if status != "already"), "already")
+    detail = f"{len(skills)} skills"
+    if stale:
+        status = "planned" if dry_run else "done"
+        action = "would remove stale links" if dry_run else "removed stale links"
+        detail += f"; {action}: {', '.join(stale)}"
+    report("3", "Claude skill links", status, detail)
 
 
 def read_file(path):
@@ -602,7 +639,6 @@ def doctor_hook_decision(hook, file_path, agent_id=None):
 
 def doctor_links_roles_and_hook(emit):
     lead = claude_dir / "skills" / "claude-lead" / "SKILL.md"
-    orch = claude_dir / "skills" / "orchestration" / "SKILL.md"
     agents = codex_dir / "AGENTS.md"
     hook = claude_dir / "hooks" / "codex-writes-code.py"
     try:
@@ -610,14 +646,25 @@ def doctor_links_roles_and_hook(emit):
     except (OSError, RuntimeError):
         agents_match = False
     hook_ready = hook.is_file() and os.access(hook, os.X_OK)
+    skills = checkout_skills()
     issues = [message for ok, message in (
+        (skills, "checkout skills unavailable"),
         (lead.is_file(), "claude-lead skill missing"),
-        (orch.is_file(), "orchestration skill missing"),
         (agents_match, "AGENTS.md does not resolve to claude-lead"),
         (hook_ready, "hook missing or not executable"),
     ) if not ok]
+    for skill in skills:
+        installed = claude_dir / "skills" / skill.name
+        try:
+            present = (installed / "SKILL.md").is_file() and (
+                not installed.is_symlink() or installed.resolve() == skill.resolve()
+            )
+        except (OSError, RuntimeError):
+            present = False
+        if not present:
+            issues.append(f"{skill.name} skill missing or linked to a different folder")
     emit("6", "Links", "broken" if issues else "ok",
-         ", ".join(issues) if issues else "skills, AGENTS.md and executable hook resolve",
+         ", ".join(issues) if issues else f"all {len(skills)} checkout skills present, AGENTS.md and executable hook resolve",
          "re-run the installer")
 
     contents = doctor_text(lead) or ""
@@ -823,12 +870,12 @@ def doctor(no_ping, deep):
         doctor_risky_rules(emit)
     print(f"{counts['ok']} ok, {counts['warning']} warnings, {counts['broken']} broken")
     if counts["warning"] or counts["broken"]:
-        lead = claude_dir / "skills" / "claude-lead"
+        setup = claude_dir / "skills" / "claude-codex-setup"
         try:
-            lead = lead.resolve()
+            setup = setup.resolve()
         except (OSError, RuntimeError):
             pass
-        print(f"More fixes: {lead / 'references' / 'troubleshooting.md'}")
+        print(f"More fixes: {setup / 'references' / 'troubleshooting.md'}")
     return int(counts["broken"] > 0)
 
 
@@ -857,14 +904,10 @@ def main():
 
     checkout()
     lead = repo / "skills" / "claude-lead"
-    orchestration = repo / "skills" / "orchestration"
     script = lead / "scripts" / "codex-writes-code.py"
-    if (not dry_run or repo.exists()) and not all(
-        path.is_file() for path in (lead / "SKILL.md", orchestration / "SKILL.md", script)
-    ):
-        raise SystemExit(f"Error: The two skills or the guard hook are missing from {repo}.")
-    statuses = [link(claude_dir / "skills" / skill.name, skill) for skill in (lead, orchestration)]
-    report("3", "Claude skill links", next((status for status in statuses if status != "already"), "already"))
+    if (not dry_run or repo.exists()) and not ((lead / "SKILL.md").is_file() and script.is_file()):
+        raise SystemExit(f"Error: The claude-lead skill or guard hook is missing from {repo}.")
+    configure_skill_links(checkout_skills())
     status = link(codex_dir / "AGENTS.md", claude_dir / "skills" / lead.name / "SKILL.md",
                   "Your existing Codex rules were moved aside.")
     report("4", "Codex AGENTS.md link", status)

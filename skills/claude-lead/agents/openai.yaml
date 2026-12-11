@@ -1,4 +1,4 @@
 interface:
   display_name: "Claude Lead"
-  short_description: "Claude Code leads, Codex writes all the code"
-  default_prompt: "Follow $claude-lead: when Claude Code calls you, write only the code the brief asks for, run its checks, and stop without committing."
+  short_description: "The locked rule: one leads, the other writes all the code"
+  default_prompt: "Follow $claude-lead: as the coder, write only what the brief asks, run its checks, and stop without committing."

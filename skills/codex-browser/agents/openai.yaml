@@ -1,0 +1,4 @@
+interface:
+  display_name: "Codex Browser"
+  short_description: "Headless checks and the user's signed-in Chrome for Codex"
+  default_prompt: "Use $codex-browser for this UI check or signed-in page."

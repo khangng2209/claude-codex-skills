@@ -1,0 +1,4 @@
+interface:
+  display_name: "Claude Codex Setup"
+  short_description: "Install, check and repair the Claude + Codex setup"
+  default_prompt: "Use $claude-codex-setup to check this machine and finish the setup."

@@ -1,0 +1,4 @@
+interface:
+  display_name: "Agent Bridge"
+  short_description: "Call Codex or Claude for each role pairing, by model tier"
+  default_prompt: "Use $agent-bridge to dispatch this brief to the coder at the right tier."

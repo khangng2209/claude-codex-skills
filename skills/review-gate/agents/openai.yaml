@@ -1,0 +1,4 @@
+interface:
+  display_name: "Review Gate"
+  short_description: "Fail-closed review, risk markers and a 3-round fix cap"
+  default_prompt: "Use $review-gate to review this result before calling it done."

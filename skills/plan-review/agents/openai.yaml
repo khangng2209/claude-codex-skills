@@ -1,0 +1,4 @@
+interface:
+  display_name: "Plan Review"
+  short_description: "Two-tier panel plus a juror reviews the plan, fail-closed"
+  default_prompt: "Use $plan-review to review this plan before any code is written."

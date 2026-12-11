@@ -1,0 +1,4 @@
+interface:
+  display_name: "Switch Roles"
+  short_description: "Change who leads, codes and works with a questionnaire"
+  default_prompt: "Use $switch-roles to change who leads and who codes."
