@@ -1,0 +1,42 @@
+# Claude Code + Codex Skills
+
+Skills for running Claude Code and the OpenAI Codex CLI as one team: Claude Code plans, briefs, reviews and checks; Codex writes the code. Each package lives at `skills/<skill-name>/SKILL.md`, with UI metadata, references and scripts kept beside the entrypoint.
+
+## Install with the Skills CLI
+
+List the packages in this repository:
+
+```bash
+npx skills add khangng2209/claude-codex-skills --list
+```
+
+Install the leader skill for Claude Code, for every project:
+
+```bash
+npx skills add khangng2209/claude-codex-skills --skill claude-lead -g -a claude-code
+```
+
+Then follow its one-time setup ([`skills/claude-lead/references/setup.md`](skills/claude-lead/references/setup.md)): Codex reads the same file through `~/.codex/AGENTS.md`, the OpenAI Codex plugin is the bridge, a hook guards the rule, and the Playwright MCP gives Codex a browser for its UI checks. Start a new agent session after installing so the skill catalog refreshes.
+
+The Skills CLI installs packages from GitHub repositories; see the [Skills CLI documentation](https://www.skills.sh/docs/cli). The [skills.sh directory](https://skills.sh/) lists skills from public repositories as they are installed.
+
+## Choose the right entrypoint
+
+| Request | Start with |
+| --- | --- |
+| Any code work where Claude Code should lead and Codex should write the code | [`claude-lead`](skills/claude-lead/SKILL.md) |
+
+## What `claude-lead` sets
+
+- **One locked rule file.** The skill is the only place the working rule lives; `CLAUDE.md`, repo `AGENTS.md` files and agent memory only point to it. Change the rule there.
+- **Codex writes 100% of the code**, small fixes included. Claude Code splits the work by files, writes self-contained briefs, runs Codex in parallel lanes (one git worktree each), logs every Codex thread, reviews the diff and runs the checks Codex's sandbox can't.
+- **Codex checks its own UI** with the Playwright MCP and reports screenshots; Claude Code reviews them.
+- **A switch, not a second rule.** `Claude writes code: yes|no` in the skill turns the guard hook on or off.
+- **One exception.** A Codex round stuck for 5 minutes is taken over by Claude Code, which says so.
+
+## Requirements
+
+- [Claude Code](https://claude.com/claude-code)
+- [Codex CLI](https://www.npmjs.com/package/@openai/codex), signed in (`codex login`)
+- The OpenAI plugin for Claude Code: [`openai/codex-plugin-cc`](https://github.com/openai/codex-plugin-cc)
+- Node.js 18.18+
