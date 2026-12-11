@@ -1,5 +1,7 @@
 # One-time setup on a machine
 
+**One command does steps 1–6** (and 7 with `--with-chrome`): `curl -fsSL https://raw.githubusercontent.com/khangng2209/claude-codex-skills/main/install.sh | bash`. The steps below are what it does, for doing it by hand.
+
 Needs: Claude Code, Node.js 18.18+, the Codex CLI (`npm install -g @openai/codex@latest`, then `codex login`).
 
 ## 1. Install the skill
@@ -69,7 +71,7 @@ chmod +x ~/.claude/skills/claude-lead/scripts/codex-writes-code.py
 }
 ```
 
-The hook reads the `Claude writes code: yes|no` line of `SKILL.md`; it asks before Claude edits a code file only while it says `no`.
+The hook reads the `Leader:` / `Coder:` lines of `SKILL.md`: it asks before Claude edits a code file when Claude leads (on the main thread only when Claude subagents code), and stays quiet when Claude is the coder.
 
 ## 6. Codex's browser for UI checks (Playwright MCP)
 
