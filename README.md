@@ -14,12 +14,15 @@ That's all you run. Start a new Claude Code session: the first time `claude-lead
 
 ### Without an agent session
 
+Clone the repo, read `skills/claude-codex-setup/scripts/install.py` if you like, then run the local script (nothing is downloaded and run unseen):
+
 ```bash
-curl -fsSL https://raw.githubusercontent.com/khangng2209/claude-codex-skills/main/install.sh | bash                  # install or update
-curl -fsSL https://raw.githubusercontent.com/khangng2209/claude-codex-skills/main/install.sh | bash -s -- --doctor  # check only
+git clone https://github.com/khangng2209/claude-codex-skills ~/.claude-codex-skills
+bash ~/.claude-codex-skills/install.sh            # install or update
+bash ~/.claude-codex-skills/install.sh --doctor   # check only, changes nothing
 ```
 
-Options (after `bash -s --`): `--with-chrome` lets Codex use your signed-in Chrome profile (needs the Playwright Extension; `--chrome-profile "Profile 1"` if it isn't `Default`), `--dry-run` shows what it would do; for `--doctor`, `--no-ping` skips the live calls and `--deep` also checks Codex in your Chrome.
+Options: `--approve-browser-tools` lets Codex use its browser tools without asking each time (needed for unattended UI checks; off by default), `--with-chrome` lets Codex use your signed-in Chrome profile (needs the Playwright Extension; `--chrome-profile "Profile 1"` if it isn't `Default`), `--dry-run` shows what it would do; for `--doctor`, `--no-ping` skips the live calls and `--deep` also checks Codex in your Chrome.
 
 ## How the skills fit
 

@@ -1,6 +1,6 @@
 # One-time setup on a machine
 
-**You don't do these by hand:** after `npx skills add`, Claude runs the bundled installer ([../scripts/install.sh](../scripts/install.sh)) on first use (`$claude-codex-setup` › First use), or run `curl -fsSL https://raw.githubusercontent.com/khangng2209/claude-codex-skills/main/install.sh | bash`. It does steps 1–6 (and 7 with `--with-chrome`); the steps below say what it does.
+**You don't do these by hand:** after `npx skills add`, Claude runs the bundled installer ([../scripts/install.sh](../scripts/install.sh)) on first use (`$claude-codex-setup` › First use), or clone the repo and run its local `install.sh` (README › Without an agent session). It does steps 1–6 (and 7 with `--with-chrome`); the steps below say what it does.
 
 Needs: Claude Code, Node.js 18.18+, the Codex CLI (`npm install -g @openai/codex@latest`, then `codex login`).
 
@@ -43,7 +43,7 @@ claude plugin marketplace add openai/codex-plugin-cc
 claude plugin install codex@openai-codex --scope user
 ```
 
-Then `/reload-plugins` and `/codex:setup` (it should say `Status: ready`). Leave the review gate off.
+Then `/reload-plugins` and `/codex:setup` (it should say `Status: ready`). The plugin's review gate is optional: it runs a Codex review each time Claude stops and uses Codex quota; turn it on only if you want that.
 
 ## 5. The hook that guards the rule
 
@@ -57,9 +57,6 @@ chmod +x ~/.claude/skills/claude-lead/scripts/codex-writes-code.py
 
 ```json
 {
-  "permissions": {
-    "allow": ["Bash(codex exec:*)", "Bash(node *codex-companion.mjs *)"]
-  },
   "hooks": {
     "PreToolUse": [
       {
@@ -86,7 +83,7 @@ startup_timeout_sec = 60
 
 A kept profile (no `--isolated`) keeps the HTTP cache between runs. Use absolute paths if your Codex version doesn't expand `~`.
 
-`codex exec` can't ask anyone to approve a tool, so approve the ones Codex uses unattended (one block per tool):
+Approvals are **off by default**: Codex asks before each browser action, and an unattended `codex exec` run cancels actions it can't ask about (the leader then does the UI check). Only if you want Codex to check UI unattended, approve the tools yourself, or run the installer with `--approve-browser-tools` (one block per tool):
 
 ```toml
 [mcp_servers.playwright.tools.browser_navigate]

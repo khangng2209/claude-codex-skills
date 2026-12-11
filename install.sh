@@ -8,7 +8,5 @@ if [[ -f "${BASH_SOURCE[0]:-}" ]]; then
     fi
 fi
 
-installer="$(mktemp "${TMPDIR:-/tmp}/claude-codex-installer.XXXXXXXX")"
-trap 'rm -f -- "$installer"' EXIT
-curl -fsSL 'https://raw.githubusercontent.com/khangng2209/claude-codex-skills/main/skills/claude-codex-setup/scripts/install.sh' -o "$installer"
-bash -- "$installer" "$@"
+printf '%s\n' 'Run this from a clone: git clone https://github.com/khangng2209/claude-codex-skills' >&2
+exit 1

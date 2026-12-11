@@ -25,7 +25,7 @@ The user only picks an account and clicks **Authorize** in the browser; the agen
 3. Run the sign-in where the user can see it:
    - Claude desktop app: its Terminal panel (`run_in_terminal`), so the user watches it and the browser opens by itself;
    - Codex app: its terminal;
-   - otherwise open macOS Terminal with the command: `osascript -e 'tell app "Terminal" to do script "claude auth login"'`.
+   - otherwise ask the user to open Terminal and run the command shown (the agent doesn't script other apps to do it).
 4. Commands: Claude `claude auth logout`, then `claude auth login --email <the app's account>` (pre-fills the account); Codex `codex login` (ChatGPT sign-in in the browser).
 5. The browser opens in the user's default Chrome profile, which may be signed in to a different account: tell the user to switch accounts on that page if it shows the wrong one.
 6. Re-run the preflight row; report pass or the exact error.
@@ -42,7 +42,7 @@ The agent never types a password, a one-time code or a token, and never reads on
 | Codex leader: `claude -p` fails with "approval request failed" | `codex exec` runs with no one to approve; `claude` needs the network and `~/.claude`, outside Codex's sandbox | run the Codex leader in the Codex app / TUI, where the user approves each call | to skip the prompt, adds the rule file below **themselves** |
 | `codex exec` hangs, "Reading additional input from stdin" | prompt passed as an argument, stdin left open | add `< /dev/null` | — |
 | `codex exec -o`: "no-follow filesystem operations require a normalized path" | the output path has `..` or a symlink | pass a plain absolute path | — |
-| Codex MCP tool "cancelled", "interactive approval is unavailable in exec mode" | the tool needs approval | set `approval_mode = "approve"` for that tool in `~/.codex/config.toml` (setup step 6) | — |
+| Codex MCP tool "cancelled", "interactive approval is unavailable in exec mode" | the tool needs approval | tell the user; the leader does that step itself, or the user approves the tools (setup step 6, `install.sh --approve-browser-tools`) | approves them, if they want unattended UI checks |
 | Codex: `ENOTFOUND` on npm / npx / curl / gh | Codex's sandbox has no network | the leader (Claude) does network steps | — |
 | Codex can't launch Chromium (`bootstrap_check_in … Permission denied`) | sandbox | use the Playwright MCP, not a Playwright script | — |
 | `playwright-chrome`: "Playwright Extension not found in … /Default" | extension missing in that profile, or the wrong profile folder | check `--profile-dir-name` against `chrome://version` › Profile Path | installs the Playwright Extension in that profile |

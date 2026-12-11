@@ -40,7 +40,7 @@ Two bridges to the same local Codex (same install, login and `~/.codex/config.to
 | Challenge a design or risk area | `/codex:adversarial-review [--base <ref>] <focus>` |
 | Background jobs | `/codex:status`, `/codex:result [job]`, `/codex:cancel [job]` (`--cwd` for a lane) |
 
-`CP` = `~/.claude/plugins/cache/openai-codex/codex/<version>/scripts/codex-companion.mjs`. The thread id is printed as `Thread ready (<id>)`; log it on the task board at once. Leave the plugin's review gate off unless the user asks: it loops and drains usage.
+`CP` = `~/.claude/plugins/cache/openai-codex/codex/<version>/scripts/codex-companion.mjs`. The thread id is printed as `Thread ready (<id>)`; log it on the task board at once. The plugin's review gate is the user's choice (it reviews on every stop and uses Codex quota); the leader doesn't turn it on or off.
 
 **2. `codex exec`, only for** screenshots (`-i`), resuming a **specific** older thread, or when the plugin fails.
 
@@ -52,7 +52,7 @@ codex exec resume <thread-id> -o "$S/<task>-2.md" "<what is wrong, file:line, wh
 - `-i` eats a prompt written after it: brief on stdin. With the prompt as an argument, close stdin (`< /dev/null`) or `codex exec` waits for input.
 - `-o` needs a plain absolute path (no `..`, no symlink).
 - The thread id is `thread_id` of the `thread.started` line in the `--json` stream.
-- `codex exec` cancels any MCP tool that needs approval: tools Codex uses unattended must be `approval_mode = "approve"` (`$claude-codex-setup`).
+- `codex exec` can't ask for approvals, so it cancels an MCP tool that needs one. Only the user pre-approves tools (`$claude-codex-setup`); until then, the leader does those steps itself.
 - Codex's sandbox has no network and can't launch a browser from the shell: network steps stay with Claude; browsers go through MCP (`$codex-browser`).
 
 ## Quick fixes
