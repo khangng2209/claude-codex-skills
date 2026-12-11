@@ -10,36 +10,68 @@ user before a Claude that is not the coder changes a code file:
 Docs, data, and paths under ~/.claude, ~/.codex, the scratchpad or /tmp pass silently.
 Switch missing or unreadable -> never ask (the rule file decides, not this hook).
 """
-import json, os, re, shlex, sys
+import json, os, re, sys
 
 CODE = re.compile(r"\.(ts|tsx|js|jsx|mjs|cjs|css|scss|sass|less|html|vue|svelte|py|sql|sh|go|rs|swift|kt|java|rb|php|c|cc|cpp|h|m)$")
 SKIP = re.compile(r"(/\.claude/|/\.codex/|^/private/tmp/|^/tmp/|/scratchpad/)")
+VARIABLE = re.compile(r"\$\{([a-zA-Z_][a-zA-Z_0-9]*)\}|\$([a-zA-Z_][a-zA-Z_0-9]*)")
+ASSIGNMENT = re.compile(r"([a-zA-Z_][a-zA-Z_0-9]*)=(.*)")
+SHELL_WORD = r"""(?:'[^']*'|"(?:\\.|[^"\\])*"|\\.|[^\s;&|<>'"\\])+"""
+SHELL_PART = r"""(?:'[^']*'|"(?:\\.|[^"\\])*"|\\.|[^;&|\n'"\\])+"""
 
 def is_code(p):
     p = p.strip("'\"")
     return bool(CODE.search(p)) and not SKIP.search(p)
 
+def expand_word(word, variables):
+    pieces = re.findall(r"""'[^']*'|"(?:\\.|[^"\\])*"|\\.|[^'"\\]+""", word)
+    expanded = []
+    for piece in pieces:
+        if piece.startswith("'"):
+            expanded.append(piece[1:-1])
+            continue
+        if piece.startswith('"'):
+            piece = piece[1:-1]
+        expanded.append(re.sub(
+            r"\\.|" + VARIABLE.pattern,
+            lambda m: variables.get(m[1] or m[2], m[0]) if m[1] or m[2] else m[0][1:],
+            piece,
+        ))
+    return os.path.expanduser("".join(expanded))
+
 def bash_targets(cmd):
     hits = []
-    for part in re.split(r"&&|\|\||;|\n", cmd):
-        try:
-            words = shlex.split(part, posix=True)
-        except ValueError:
-            words = part.split()
+    variables = dict(os.environ)
+    for part in re.findall(SHELL_PART, cmd):
+        words = list(re.finditer(SHELL_WORD, part))
         if not words:
             continue
+        assignments = words[1:] if words[0][0] == "export" else words
+        if assignments and all(ASSIGNMENT.fullmatch(word[0]) for word in assignments):
+            for word in assignments:
+                name, value = ASSIGNMENT.fullmatch(word[0]).groups()
+                variables[name] = expand_word(value, variables)
+            continue
+        def add_target(word):
+            target = expand_word(word, variables)
+            if target and not VARIABLE.search(target):
+                target = os.path.normpath(target)
+            if is_code(target) or (VARIABLE.search(target) and CODE.search(target)):
+                hits.append(target)
+
         # in-place editors: every code file they name
-        for i, w in enumerate(words):
-            if w in ("sed", "gsed") and any(x.startswith("-i") or x == "--in-place" for x in words[i+1:]):
-                hits += [x for x in words[i+1:] if is_code(x)]
-            if w == "perl" and any(re.match(r"-\w*i", x) for x in words[i+1:]):
-                hits += [x for x in words[i+1:] if is_code(x)]
-            if w == "tee":
-                hits += [x for x in words[i+1:] if not x.startswith("-") and is_code(x)]
+        for i, word in enumerate(words):
+            w = word[0]
+            args = [arg[0] for arg in words[i+1:]]
+            if (w in ("sed", "gsed") and any(x.startswith("-i") or x == "--in-place" for x in args)
+                    or w == "perl" and any(re.match(r"-\w*i", x) for x in args)
+                    or w == "tee"):
+                for arg in args:
+                    if not arg.startswith("-"):
+                        add_target(arg)
         # redirects into a code file
-        for m in re.finditer(r"(?<![0-9&])>>?\s*([^\s;&|]+)", part):
-            if is_code(m.group(1)):
-                hits.append(m.group(1))
+        for m in re.finditer(r"(?<![0-9&])>>?\s*(" + SHELL_WORD + ")", part):
+            add_target(m[1])
     return hits
 
 RULE = os.path.expanduser("~/.claude/skills/claude-lead/SKILL.md")
