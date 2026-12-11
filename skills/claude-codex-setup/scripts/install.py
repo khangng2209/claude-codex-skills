@@ -49,7 +49,6 @@ repo = Path(os.environ.get("CLAUDE_CODEX_SKILLS_DIR") or home / ".claude-codex-s
 repo = repo.absolute()
 claude_dir = home / ".claude"
 codex_dir = home / ".codex"
-checkout_setup = repo / "skills" / "claude-codex-setup"
 running_setup = Path(__file__).resolve().parent.parent
 steps = []
 backups = {}
@@ -130,14 +129,17 @@ def record_backup(path, backup, note=""):
     print(f"Backed up {path} to {backup}." + (f" {note}" if note else ""))
 
 
-def link(path, target, note="", *, backup_symlink=False):
+def link(path, target, note="", *, backup_symlink=False, managed_roots=()):
     is_symlink = path.is_symlink()
     if is_symlink and os.readlink(path) == str(target):
         return "already"
     if is_symlink and backup_symlink:
         try:
-            if path.resolve() == target.resolve():
+            current = path.resolve()
+            if current == target.resolve():
                 return "already"
+            if any(root in current.parents for root in managed_roots):
+                backup_symlink = False
         except (OSError, RuntimeError):
             pass
     needs_backup = backup_symlink if is_symlink else path.exists()
@@ -181,9 +183,10 @@ def configure_skill_links(skills):
 
 
 def configure_links(step, label, directory, sources, managed_roots, item_name, *, backup_symlink=False):
-    statuses = [link(directory / source.name, source, backup_symlink=backup_symlink) for source in sources]
-    stale = []
     managed_roots = {root.resolve() for root in managed_roots}
+    statuses = [link(directory / source.name, source, backup_symlink=backup_symlink, managed_roots=managed_roots)
+                for source in sources]
+    stale = []
     for path in sorted(directory.glob("*")):
         if not path.is_symlink() or path.exists():
             continue
@@ -208,18 +211,29 @@ def configure_links(step, label, directory, sources, managed_roots, item_name, *
 
 
 def shipped_subagents():
-    checkout_directory = checkout_setup / "subagents"
-    local_directory = backups.get(running_setup, running_setup) / "subagents"
-    managed_roots = (checkout_directory, local_directory)
-    source = checkout_directory if checkout_directory.is_dir() else local_directory
-    definitions = [path for path in sorted(source.glob("*.md")) if path.is_file()]
-    return definitions, managed_roots
+    checkout_skills_dir = repo / "skills"
+    local_skills_dir = running_setup.parent
+    candidates = sorted(checkout_skills_dir.glob("*/subagents/*.md"))
+    if not any(path.is_file() for path in candidates):
+        candidates = [
+            path for skill in sorted(local_skills_dir.glob("*"))
+            for path in sorted((backups.get(skill, skill) / "subagents").glob("*.md"))
+        ]
+    definitions = {}
+    for path in candidates:
+        if not path.is_file():
+            continue
+        if path.name in definitions:
+            warn(f"Duplicate subagent {path.name}: using {definitions[path.name]}; ignoring {path}.")
+        else:
+            definitions[path.name] = path
+    return list(definitions.values()), (checkout_skills_dir, local_skills_dir)
 
 
 def configure_subagent_links():
     agents, managed_roots = shipped_subagents()
     if not agents and dry_run and not repo.exists():
-        plan(f"link shipped subagents from {checkout_setup / 'subagents'} after cloning")
+        plan(f"link shipped subagents from {repo / 'skills'} after cloning")
         report("3b", "Claude subagent links", "planned")
         return
     configure_links("3b", "Claude subagent links", claude_dir / "agents", agents, managed_roots,

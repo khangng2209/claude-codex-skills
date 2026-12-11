@@ -20,7 +20,7 @@ High risk means: tier `reasoning` and effort `high` (`$agent-bridge`), no quick-
 5. Worker outputs: every file opened, played or read against the brief (`$worker-tasks`).
 6. The report has every section the brief asked for.
 
-**Second model:** for a high-risk task, or a diff over ~300 lines, also run the other agent's review (`/codex:review --background`, or a fresh Claude subagent) and compare.
+**Second model:** for a high-risk task, or a diff over ~300 lines, also run the other agent's review (`/codex:review --background`, or the `diff-reviewer` subagent when Codex coded) and compare. UI, kit and taste checks can go to helpers (`$leader-subagents`).
 
 ## Severity and verdict
 

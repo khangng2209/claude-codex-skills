@@ -1,6 +1,6 @@
 ---
 name: claude-codex-setup
-description: "Install, check and repair the Claude Code + Codex setup on a machine and in each repo (AGENTS.md, CLAUDE.md, docs/HANDOFF.md, docs/DECISIONS.md, docs/design/taste.md created from templates at the first request in a repo; 12 helper subagents linked into ~/.claude/agents): the bundled installer (links every skill, Codex reads the rule, the guard hook, the OpenAI Codex plugin, Codex's Playwright MCPs), the read-only doctor check, first-use setup after npx skills add, the per-session preflight, sign-in without the terminal, and fixes for known errors (wrong account, billing, approvals, codex exec traps, Chrome extension). Use on a new machine, at intake, or when a call between the agents fails."
+description: "Install, check and repair the Claude Code + Codex setup on a machine and in each repo (AGENTS.md, CLAUDE.md, docs/HANDOFF.md, docs/DECISIONS.md, docs/design/taste.md created from templates at the first request in a repo; helper subagents linked into ~/.claude/agents): the bundled installer (links every skill, Codex reads the rule, the guard hook, the OpenAI Codex plugin, Codex's Playwright MCPs), the read-only doctor check, first-use setup after npx skills add, the per-session preflight, sign-in without the terminal, and fixes for known errors (wrong account, billing, approvals, codex exec traps, Chrome extension). Use on a new machine, at intake, or when a call between the agents fails."
 ---
 
 # Setup, preflight and fixes
@@ -28,9 +28,9 @@ Installing sets up the machine; each repo needs its own shared files so both age
 
 From then on the task board lives in `docs/HANDOFF.md` › Tasks (skill `orchestration`).
 
-## Subagents for the leader
+## Subagents
 
-[subagents/](subagents/) holds 12 Claude Code subagents the installer links into `~/.claude/agents` (every repo): `diff-reviewer` (review the coder's diff), `ui-verifier` (Playwright check), `code-scanner`, `bulk-editor`, `doc-writer`, `changelog-keeper`, `content-writer`, `taste-recorder`, `taste-checker`, `design-qa`, `figma-builder`, `kit-conformer`. The leader hands them read-only sweeps, reviews, doc and taste upkeep; code still goes to the coder (`$claude-lead`).
+The installer links every skill's `subagents/*.md` into `~/.claude/agents`. Which helper to use when: `$leader-subagents`.
 
 ## Commands
 

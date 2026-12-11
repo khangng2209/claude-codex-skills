@@ -1,0 +1,4 @@
+interface:
+  display_name: "Leader Subagents"
+  short_description: "Helper subagents for the leader, gated by the roles switch"
+  default_prompt: "Use $leader-subagents to pick the right helper for this step."

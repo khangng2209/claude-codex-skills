@@ -62,7 +62,7 @@ When the user chats with an agent directly outside a led request, it works as us
 
 ## How a request runs
 
-`$orchestration` (the phases, routing to `$task-brief`, `$agent-bridge`, `$parallel-lanes`, `$plan-review`, `$review-gate`, `$worker-tasks`, `$codex-browser`). Setup and fixes: `$claude-codex-setup`. Changing roles: `$switch-roles`.
+`$orchestration` (the phases, routing to `$task-brief`, `$agent-bridge`, `$parallel-lanes`, `$plan-review`, `$review-gate`, `$worker-tasks`, `$codex-browser`, `$leader-subagents`). Setup and fixes: `$claude-codex-setup`. Changing roles: `$switch-roles`.
 
 ## Rule history
 

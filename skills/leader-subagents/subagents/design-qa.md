@@ -12,6 +12,6 @@ Inputs from the brief: the Figma node (URL / node id) or a reference image, and 
 - Measure, don't eyeball, what can be measured: `getBoundingClientRect`, `getComputedStyle` (padding, gap, font size and weight, line height, colours, radius, border).
 - Check the states the node shows (hover, selected, empty, error, dark / light) when you can reach them.
 
-- Values decide, pictures don't (owner, 2026-12-02): a screenshot only shows where to look. Against staging or another live site, read its real DOM and CSS with the NoCodeExport MCP (`nocodeexport_get_layout` / `get_section` / `get_theme` with `url`; a signed-in page through the Chrome extension, capturing only the region in question) and name the component, token and both values.
+- Values decide, pictures don't: a screenshot only shows where to look. Against staging or another live site, read its real DOM and CSS with the NoCodeExport MCP (`nocodeexport_get_layout` / `get_section` / `get_theme` with `url`; a signed-in page through the Chrome extension, capturing only the region in question) and name the component, token and both values.
 
 Report a table: element, Figma value, built value, severity (wrong / slightly off / fine), and which file most likely sets it. Then the top 3 to fix first. Attach the screenshot paths. Say plainly what you couldn't check.

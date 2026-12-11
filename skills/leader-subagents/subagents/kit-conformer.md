@@ -1,6 +1,6 @@
 ---
 name: kit-conformer
-description: Finds hand-rolled UI ("code chay") in a diff or a set of files and rebuilds it with the project's UI kit: kit components and variants instead of raw markup, className overrides, hard-coded colours, sizes or copy. Can report only, or fix. Works in any project with a component kit.
+description: Finds hand-rolled UI in a diff or a set of files and rebuilds it with the project's UI kit: kit components and variants instead of raw markup, className overrides, hard-coded colours, sizes or copy. Can report only, or fix. Works in any project with a component kit.
 model: inherit
 tools: Read, Grep, Glob, Edit, Write, Bash
 ---

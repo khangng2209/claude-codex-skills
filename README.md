@@ -26,7 +26,7 @@ Options: `--approve-browser-tools` lets Codex use its browser tools without aski
 
 ### Subagents
 
-The installer also links 12 helper subagents into `~/.claude/agents`: `diff-reviewer`, `ui-verifier`, `code-scanner`, `bulk-editor`, `doc-writer`, `changelog-keeper`, `content-writer`, `taste-recorder`, `taste-checker`, `design-qa`, `figma-builder`, `kit-conformer`.
+The installer also links 12 helper subagents into `~/.claude/agents` (skill `leader-subagents` says which to use when; code-writing helpers only when Claude is the coder): `diff-reviewer`, `ui-verifier`, `code-scanner`, `design-qa`, `taste-checker`, `doc-writer`, `changelog-keeper`, `taste-recorder`, `bulk-editor`, `kit-conformer`, `figma-builder`, `content-writer`.
 
 ### In each repo
 
@@ -45,6 +45,7 @@ claude-lead (the rule + roles switch)
    ├─ parallel-lanes   → one worktree per task
    ├─ worker-tasks     → non-code work (images, storyboards, renders)
    ├─ codex-browser    → UI checks, signed-in pages
+   ├─ leader-subagents → helpers for review, UI checks, docs, taste
    └─ review-gate      → fail-closed review, 3-round fix cap
 switch-roles        → change who leads / codes / works
 claude-codex-setup  → install, doctor, sign-in and error fixes
@@ -63,6 +64,7 @@ claude-codex-setup  → install, doctor, sign-in and error fixes
 | [`review-gate`](skills/review-gate/SKILL.md) | Risk markers, the review checklist, severities, the fix loop |
 | [`worker-tasks`](skills/worker-tasks/SKILL.md) | Non-code work and what Codex can or can't do as the worker |
 | [`codex-browser`](skills/codex-browser/SKILL.md) | Headless Playwright for UI checks, the user's signed-in Chrome via the Playwright Extension |
+| [`leader-subagents`](skills/leader-subagents/SKILL.md) | The 12 helper subagents, gated by the roles switch, by phase; a repo's own helpers |
 | [`switch-roles`](skills/switch-roles/SKILL.md) | The roles questionnaire |
 | [`claude-codex-setup`](skills/claude-codex-setup/SKILL.md) | Installer, doctor, first-use setup, preflight, sign-in without the terminal, known errors |
 

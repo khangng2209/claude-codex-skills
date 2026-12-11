@@ -28,6 +28,7 @@ Who leads, who codes and how a request runs live only in skills `claude-lead` (t
 - What it is: {{WHAT}}
 - Run: {{RUN}}
 - Checks before you say "done": {{CHECKS}}
+- Helpers: <!-- this repo's own subagents in .claude/agents and the phase each serves, e.g. "kit-reviewer: review"; none yet -->
 
 ## Guardrails
 
