@@ -13,7 +13,7 @@ npx skills add khangng2209/claude-codex-skills --list
 Install the leader skill for Claude Code, for every project:
 
 ```bash
-npx skills add khangng2209/claude-codex-skills --skill claude-lead -g -a claude-code
+npx skills add khangng2209/claude-codex-skills --skill claude-lead --skill orchestration -g -a claude-code
 ```
 
 Then follow its one-time setup ([`skills/claude-lead/references/setup.md`](skills/claude-lead/references/setup.md)): Codex reads the same file through `~/.codex/AGENTS.md`, the OpenAI Codex plugin is the bridge, a hook guards the rule, and the Playwright MCP gives Codex a browser for its UI checks. Start a new agent session after installing so the skill catalog refreshes.
@@ -24,7 +24,8 @@ The Skills CLI installs packages from GitHub repositories; see the [Skills CLI d
 
 | Request | Start with |
 | --- | --- |
-| Any code work where Claude Code should lead and Codex should write the code | [`claude-lead`](skills/claude-lead/SKILL.md) |
+| The rule: Claude Code leads, Codex writes all the code (locked; Codex reads it too) | [`claude-lead`](skills/claude-lead/SKILL.md) |
+| The procedure: intake, task board, briefs, parallel lanes, fail-closed review gate, fix cap, report | [`orchestration`](skills/orchestration/SKILL.md) |
 
 ## What `claude-lead` sets
 
@@ -33,6 +34,14 @@ The Skills CLI installs packages from GitHub repositories; see the [Skills CLI d
 - **Codex checks its own UI** with the Playwright MCP and reports screenshots; Claude Code reviews them.
 - **A switch, not a second rule.** `Claude writes code: yes|no` in the skill turns the guard hook on or off.
 - **One exception.** A Codex round stuck for 5 minutes is taken over by Claude Code, which says so.
+
+## What `orchestration` adds
+
+- **Nine phases with gates**, from intake to report, and a task board that survives conversation summaries.
+- **Risk markers** (sign-in, secrets, payments, migrations, deletion, production) force high effort, full checks and an adversarial Codex review; no quick-fix path.
+- **Fail-closed review gate:** Claude and Codex review with different models; a missing check, screenshot or report section is a blocker, never "probably fine".
+- **Fix loop capped at 3 rounds**, then the user decides.
+- **Data markers** in briefs so pasted pages and logs can't instruct Codex.
 
 ## Requirements
 

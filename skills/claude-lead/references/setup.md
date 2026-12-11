@@ -5,13 +5,14 @@ Needs: Claude Code, Node.js 18.18+, the Codex CLI (`npm install -g @openai/codex
 ## 1. Install the skill
 
 ```bash
-npx skills add khangng2209/claude-codex-skills --skill claude-lead -g -a claude-code
+npx skills add khangng2209/claude-codex-skills --skill claude-lead --skill orchestration -g -a claude-code
 ```
 
 To edit the rule later in one place, keep a clone of this repo and link it instead:
 
 ```bash
 ln -sfn "<clone>/skills/claude-lead" ~/.claude/skills/claude-lead
+ln -sfn "<clone>/skills/orchestration" ~/.claude/skills/orchestration
 ```
 
 ## 2. Codex reads the same file
@@ -27,7 +28,7 @@ ln -sfn ~/.claude/skills/claude-lead/SKILL.md ~/.codex/AGENTS.md
 `~/.claude/CLAUDE.md`:
 
 ```markdown
-- **Who writes code, and how Claude and Codex work together:** only in skill `claude-lead` (LOCKED). Load it before any code work.
+- **Who writes code, and how Claude and Codex work together:** only in skills `claude-lead` (the rule, LOCKED) and `orchestration` (the procedure). Load both before any code work.
 - **One place per rule:** a working rule lives in one file; edit it there, everything else only points to it.
 ```
 

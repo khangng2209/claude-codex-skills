@@ -1,0 +1,4 @@
+interface:
+  display_name: "Orchestration"
+  short_description: "Claude Code runs the request; Codex codes in lanes"
+  default_prompt: "Use $orchestration to run this request: plan the tasks, brief Codex, review with the fail-closed gate, and report with evidence."
