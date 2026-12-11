@@ -49,8 +49,10 @@ repo = Path(os.environ.get("CLAUDE_CODEX_SKILLS_DIR") or home / ".claude-codex-s
 repo = repo.absolute()
 claude_dir = home / ".claude"
 codex_dir = home / ".codex"
+checkout_setup = repo / "skills" / "claude-codex-setup"
+running_setup = Path(__file__).resolve().parent.parent
 steps = []
-backups = []
+backups = {}
 
 
 def warn(message):
@@ -111,8 +113,10 @@ def checkout():
 
 def backup_path(path):
     directory = path.parent
-    if (claude_dir / "skills") in path.parents:
-        directory = claude_dir / "backups" / "skills"
+    for kind in ("skills", "agents"):
+        if (claude_dir / kind) in path.parents:
+            directory = claude_dir / "backups" / kind
+            break
     timestamp = datetime.datetime.now()
     while True:
         backup = directory / (path.name + timestamp.strftime(".bak-%Y%m%d-%H%M%S"))
@@ -122,14 +126,22 @@ def backup_path(path):
 
 
 def record_backup(path, backup, note=""):
-    backups.append(backup)
+    backups[path.parent.resolve() / path.name] = backup
     print(f"Backed up {path} to {backup}." + (f" {note}" if note else ""))
 
 
-def link(path, target, note=""):
-    if path.is_symlink() and os.readlink(path) == str(target):
+def link(path, target, note="", *, backup_symlink=False):
+    is_symlink = path.is_symlink()
+    if is_symlink and os.readlink(path) == str(target):
         return "already"
-    backup = backup_path(path) if path.exists() and not path.is_symlink() else None
+    if is_symlink and backup_symlink:
+        try:
+            if path.resolve() == target.resolve():
+                return "already"
+        except (OSError, RuntimeError):
+            pass
+    needs_backup = backup_symlink if is_symlink else path.exists()
+    backup = backup_path(path) if needs_backup else None
     if dry_run:
         if backup:
             plan(f"move {path} to {backup}" + (f". {note}" if note else ""))
@@ -165,9 +177,13 @@ def configure_skill_links(skills):
         report("3", "Claude skill links", "planned")
         return
 
-    statuses = [link(directory / skill.name, skill) for skill in skills]
+    configure_links("3", "Claude skill links", directory, skills, (repo / "skills",), "skills")
+
+
+def configure_links(step, label, directory, sources, managed_roots, item_name, *, backup_symlink=False):
+    statuses = [link(directory / source.name, source, backup_symlink=backup_symlink) for source in sources]
     stale = []
-    checkout_directory = (repo / "skills").resolve()
+    managed_roots = {root.resolve() for root in managed_roots}
     for path in sorted(directory.glob("*")):
         if not path.is_symlink() or path.exists():
             continue
@@ -175,20 +191,39 @@ def configure_skill_links(skills):
             target = path.resolve()
         except (OSError, RuntimeError):
             continue
-        if checkout_directory not in target.parents or target.exists():
+        if managed_roots.isdisjoint(target.parents) or target.exists():
             continue
         if dry_run:
-            plan(f"remove stale skill link {path}")
+            plan(f"remove stale link {path}")
         else:
             path.unlink()
         stale.append(path.name)
     status = next((status for status in statuses if status != "already"), "already")
-    detail = f"{len(skills)} skills"
+    detail = f"{len(sources)} {item_name}"
     if stale:
         status = "planned" if dry_run else "done"
         action = "would remove stale links" if dry_run else "removed stale links"
         detail += f"; {action}: {', '.join(stale)}"
-    report("3", "Claude skill links", status, detail)
+    report(step, label, status, detail)
+
+
+def shipped_subagents():
+    checkout_directory = checkout_setup / "subagents"
+    local_directory = backups.get(running_setup, running_setup) / "subagents"
+    managed_roots = (checkout_directory, local_directory)
+    source = checkout_directory if checkout_directory.is_dir() else local_directory
+    definitions = [path for path in sorted(source.glob("*.md")) if path.is_file()]
+    return definitions, managed_roots
+
+
+def configure_subagent_links():
+    agents, managed_roots = shipped_subagents()
+    if not agents and dry_run and not repo.exists():
+        plan(f"link shipped subagents from {checkout_setup / 'subagents'} after cloning")
+        report("3b", "Claude subagent links", "planned")
+        return
+    configure_links("3b", "Claude subagent links", claude_dir / "agents", agents, managed_roots,
+                    "subagents", backup_symlink=True)
 
 
 def read_file(path):
@@ -615,6 +650,12 @@ def doctor_links_roles_and_hook(emit):
          ", ".join(issues) if issues else f"all {len(skills)} checkout skills present, AGENTS.md and executable hook resolve",
          "re-run the installer")
 
+    agents, _ = shipped_subagents()
+    missing_agents = [agent.name for agent in agents if not (claude_dir / "agents" / agent.name).is_file()]
+    emit("6b", "Claude subagents", "warning" if missing_agents else "ok",
+         f"missing: {', '.join(missing_agents)}" if missing_agents else f"{len(agents)} shipped subagents present",
+         "re-run the installer")
+
     contents = doctor_text(lead) or ""
     roles = {}
     for role in ("Leader", "Coder", "Worker"):
@@ -863,6 +904,7 @@ def main():
     if (not dry_run or repo.exists()) and not ((lead / "SKILL.md").is_file() and script.is_file()):
         raise SystemExit(f"Error: The claude-lead skill or guard hook is missing from {repo}.")
     configure_skill_links(checkout_skills())
+    configure_subagent_links()
     status = link(codex_dir / "AGENTS.md", claude_dir / "skills" / lead.name / "SKILL.md",
                   "Your existing Codex rules were moved aside.")
     report("4", "Codex AGENTS.md link", status)
@@ -877,7 +919,7 @@ def main():
         print(step)
     if backups:
         print("\nBackups made:")
-        for backup in backups:
+        for backup in backups.values():
             print(f"  {backup}")
     else:
         print("\nBackups made: none")

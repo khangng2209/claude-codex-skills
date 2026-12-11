@@ -12,7 +12,7 @@ description: "Router for running a request with Claude Code and Codex as one tea
 
 | # | Phase | The leader does | Owner skill | Gate to the next phase |
 | --- | --- | --- | --- | --- |
-| 1 | Intake | Read the repo's rules, handoff notes, thread log, `git status`; restate the request in one line; the preflight once per session | `$claude-codex-setup` (preflight) | Request understood; anything only the user can decide is asked now, once |
+| 1 | Intake | Read the repo's rules, handoff notes, thread log, `git status`; restate the request in one line; the preflight once per session; a repo without its shared files gets them (`$claude-codex-setup` › First request in a repo) | `$claude-codex-setup` | Request understood; anything only the user can decide is asked now, once |
 | 2 | Plan | Split into tasks by files; mark risk; fill the task board (below) | `$review-gate` (risk markers) | No two tasks share a file; each task has a "done when" |
 | 3 | Plan review | Paths in each brief exist or are marked new; big or risky plans go to the panel | `$plan-review` | CLEAN, or WARNINGS accepted; BLOCKED → fix the plan, max 3 rounds |
 | 4 | Dispatch | Write each brief; start each task in the background; log its thread id at once | `$task-brief`, `$agent-bridge`, `$parallel-lanes`, `$worker-tasks` | Every task `coding` with a thread id |
@@ -26,7 +26,7 @@ Other entry points: the user wants different roles → `$switch-roles`; a new ma
 
 ## Task board
 
-One row per task, kept where the thread log lives (the repo's handoff file, else `~/.claude/codex-threads/<repo>.md`):
+One row per task, in the repo's `docs/HANDOFF.md` › Tasks (created at intake if missing):
 
 ```
 | task | files | risk | thread id | lane | status | rounds |

@@ -24,6 +24,14 @@ bash ~/.claude-codex-skills/install.sh --doctor   # check only, changes nothing
 
 Options: `--approve-browser-tools` lets Codex use its browser tools without asking each time (needed for unattended UI checks; off by default), `--with-chrome` lets Codex use your signed-in Chrome profile (needs the Playwright Extension; `--chrome-profile "Profile 1"` if it isn't `Default`), `--dry-run` shows what it would do; for `--doctor`, `--no-ping` skips the live calls and `--deep` also checks Codex in your Chrome.
 
+### Subagents
+
+The installer also links 12 helper subagents into `~/.claude/agents`: `diff-reviewer`, `ui-verifier`, `code-scanner`, `bulk-editor`, `doc-writer`, `changelog-keeper`, `content-writer`, `taste-recorder`, `taste-checker`, `design-qa`, `figma-builder`, `kit-conformer`.
+
+### In each repo
+
+At the first request in a repo, Claude adds the repo's shared files from templates if they're missing: `AGENTS.md` (shared rules, pointing to `claude-lead`; "This repo" filled from the repo), `CLAUDE.md` (`@AGENTS.md`), `docs/HANDOFF.md` (task board, in progress), `docs/DECISIONS.md` (settled rules) and, for a repo with a UI, `docs/design/taste.md` (the owner's design taste). Existing files are never overwritten, only given the missing pointer; nothing is committed.
+
 ## How the skills fit
 
 [`orchestration`](skills/orchestration/SKILL.md) is the router: it runs a request through nine phases and hands each step to the skill that owns it. [`claude-lead`](skills/claude-lead/SKILL.md) is the one locked rule both agents read.
