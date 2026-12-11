@@ -34,6 +34,7 @@ The Skills CLI installs packages from GitHub repositories; see the [Skills CLI d
 - **Codex checks its own UI** with the Playwright MCP and reports screenshots; Claude Code reviews them.
 - **A roles switch, not a second rule.** `Leader:` / `Coder:` (`claude` or `codex`) in the skill. The guard hook reads it: it asks before Claude edits code when Claude leads (on the main thread only when Claude subagents are the coders), and stays quiet when Claude is the coder.
 - **One exception.** A Codex round stuck for 5 minutes is taken over by Claude Code, which says so.
+- **Preflight and fixes** ([troubleshooting.md](skills/claude-lead/references/troubleshooting.md)): both agents signed in to the right account before work starts; sign-in done for the user in a visible terminal and the browser (they only pick the account and click Authorize); known errors with what the agent does and what only the user does.
 
 ## What `orchestration` adds
 

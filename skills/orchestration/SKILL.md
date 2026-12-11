@@ -13,7 +13,7 @@ description: "How the leader runs a request end to end with the coder (roles fro
 
 | # | Phase | Claude does | Gate to the next phase |
 | --- | --- | --- | --- |
-| 1 | Intake | Read the repo's rules, handoff notes, thread log, `git status`; restate the request in one line | Request understood; anything only the user can decide is asked now, once |
+| 1 | Intake | Read the repo's rules, handoff notes, thread log, `git status`; restate the request in one line; run the preflight (skill `claude-lead` › [references/troubleshooting.md](../claude-lead/references/troubleshooting.md)) once per session | Request understood; anything only the user can decide is asked now, once |
 | 2 | Plan | Split into tasks by files; write the task board; mark risk (below) | No two tasks share a file; each task has a "done when" |
 | 3 | Plan review | Every path in each brief exists or is marked "new"; lanes ready; the user's dev server untouched. Big or risky plan: the review panel (below) | Panel CLEAN or WARNINGS accepted; BLOCKED → fix the plan, max 3 rounds |
 | 4 | Dispatch | Start each task in the background (Commands); log its thread id at once | Every task `coding` with a thread id |

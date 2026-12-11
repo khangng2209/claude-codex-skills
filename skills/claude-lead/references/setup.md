@@ -127,6 +127,8 @@ Edit the two lines under "Roles (the switch)" in the skill (`Leader:` / `Coder:`
 - **Claude leads, Claude codes:** no extra setup; the coders are Claude subagents at the tier `models.json` names.
 - Models per tier: `skills/orchestration/models.json` (Codex ids are in `~/.codex/models_cache.json`).
 
+When something fails, or before the first led request on a machine: [troubleshooting.md](troubleshooting.md) (preflight, sign-in without the terminal, known errors).
+
 ## Check
 
 - `codex exec --skip-git-repo-check -s read-only "From your global instructions only: who writes the code?" < /dev/null` → "Codex writes 100% of the code."

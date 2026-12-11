@@ -54,7 +54,7 @@ When the user chats with an agent directly outside a led request, it works as us
 
 ## How a request runs
 
-The procedure (phases, plan review, task board, briefs, commands per role, model tiers, lanes, review gate, fix-loop cap, report) is skill **`orchestration`**, the only place it is written. Machine setup (Codex reads this file, the plugin, the hook, browsers): [references/setup.md](references/setup.md).
+The procedure (phases, plan review, task board, briefs, commands per role, model tiers, lanes, review gate, fix-loop cap, report) is skill **`orchestration`**, the only place it is written. Machine setup (Codex reads this file, the plugin, the hook, browsers): [references/setup.md](references/setup.md). Preflight and fixes (sign-in, approvals, browsers; sign-in for users who don't use a terminal): [references/troubleshooting.md](references/troubleshooting.md).
 
 ## Rule history
 
