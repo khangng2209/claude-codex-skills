@@ -94,7 +94,29 @@ Tools to approve: `browser_navigate browser_navigate_back browser_snapshot brows
 
 ## 7. Codex in the user's Chrome (signed-in pages)
 
-Install the ChatGPT Chrome extension in **the same Chrome profile** as Claude in Chrome and sign in there. It serves Codex runs started **inside the ChatGPT desktop app**: the app hands Codex the extension's bridge (`BROWSER_USE_ACCESS_*`). A Codex run started from the CLI (the plugin, `codex exec`) doesn't get it and reports "browser access host unavailable", so in Claude-led work Claude does the signed-in steps with Claude in Chrome.
+A Codex run started from the CLI (the plugin, `codex exec`) doesn't get the ChatGPT extension's bridge ("browser access host unavailable"); that one only serves Codex inside the ChatGPT app. For Claude-led work, use the Playwright MCP's extension mode:
+
+1. In the Chrome profile Claude in Chrome uses, install the **Playwright Extension** from the Chrome Web Store.
+2. `~/.codex/config.toml` (profile folder name from `chrome://version` › Profile Path, e.g. `Default`):
+
+   ```toml
+   [mcp_servers.playwright-chrome]
+   command = "npx"
+   args = ["-y", "@playwright/mcp@latest", "--extension", "--profile-dir-name", "Default", "--session-name", "Codex"]
+   startup_timeout_sec = 60
+   ```
+
+   Approve its tools as in step 6 (`[mcp_servers.playwright-chrome.tools.<tool>]`).
+3. The first run opens a Connect page in Chrome: click **Allow** within 30 s. The extension then shows a token; put it in the config so later runs connect without a click:
+
+   ```toml
+   [mcp_servers.playwright-chrome.env]
+   PLAYWRIGHT_MCP_EXTENSION_TOKEN = "<token from the extension>"
+   ```
+
+   The token opens your signed-in browser to whoever has it: keep it only in this file, never in a repo or a chat.
+
+Codex works in its own tab group ("Codex"), not in your other tabs.
 
 ## Check
 
