@@ -1,11 +1,12 @@
 ---
 name: orchestration
-description: "How Claude Code runs a request end to end with Codex as the coder: intake, task board, briefs, parallel lanes, monitoring, a fail-closed review gate (Claude + Codex review, risk escalation, 3-round cap), integration, checks and the report. Use for any request with code work, after the rule in skill `claude-lead` (who codes). The only place this procedure is written: change it here."
+description: "How the leader runs a request end to end with the coder (roles from skill `claude-lead`: Claude or Codex either way): intake, task board, a plan review panel (two model tiers, a juror on disagreement), briefs, model tiers per task (`models.json`), parallel lanes, a fail-closed review gate, 3-round fix cap, integration and the report. Use for any request with code work. The only place this procedure is written: change it here."
 ---
 
-# Orchestration: Claude leads, Codex codes
+# Orchestration: the leader runs it, the coder codes
 
-> **Who does what** is the rule in skill `claude-lead` (locked). **How** a request runs is this file, and only this file. Neither restates the other.
+> **Who does what** is the rule in skill `claude-lead` (locked); its switch names the **leader** and the **coder** (Claude or Codex). **How** a request runs is this file, and only this file. Neither restates the other.
+> Below, "Claude" in a step means the leader when Claude leads; with Codex leading, read it as the leader.
 > A repo adds its own specifics (brief rules, ports, env files, where tasks are logged) in its `AGENTS.md`; it never changes the phases below.
 
 ## Phases
@@ -14,13 +15,45 @@ description: "How Claude Code runs a request end to end with Codex as the coder:
 | --- | --- | --- | --- |
 | 1 | Intake | Read the repo's rules, handoff notes, thread log, `git status`; restate the request in one line | Request understood; anything only the user can decide is asked now, once |
 | 2 | Plan | Split into tasks by files; write the task board; mark risk (below) | No two tasks share a file; each task has a "done when" |
-| 3 | Pre-dispatch check | Every path in each brief exists or is marked "new"; base branch and lane worktrees ready; the user's dev server untouched | All briefs valid; a bad brief is fixed, never sent |
+| 3 | Plan review | Every path in each brief exists or is marked "new"; lanes ready; the user's dev server untouched. Big or risky plan: the review panel (below) | Panel CLEAN or WARNINGS accepted; BLOCKED → fix the plan, max 3 rounds |
 | 4 | Dispatch | Start each task in the background (Commands); log its thread id at once | Every task `coding` with a thread id |
 | 5 | Monitor | While Codex codes: review finished lanes, run checks, write docs. Glance at each running lane every ~5 minutes | Stuck = no visible progress for 5 minutes → stop it, take over (rule in `claude-lead`) |
 | 6 | Review gate | Review checklist + Codex review (below) | Verdict CLEAN or WARNINGS accepted; BLOCKED goes to 7 |
 | 7 | Fix loop | Resume the same thread with file:line and what to do | At most **3 rounds** per task, then escalate (below) |
 | 8 | Integrate | Bring each lane back as a patch of exactly its files; re-run the checks on the whole | Checks green on the merged tree |
 | 9 | Report | The user's language: what changed, what was checked (with evidence), what is left; status block | Nothing called "done" without evidence |
+
+## Model tiers
+
+Steps name a **tier**, never a model. The models per agent are in [models.json](models.json) (the only place they are written: change a model there).
+
+| Tier | Used for |
+| --- | --- |
+| `fast` | quick fixes; the first plan reviewer |
+| `standard` | normal coding tasks; the second plan reviewer; code review |
+| `reasoning` | high-risk tasks; the juror (never lower) |
+
+Read the tiers at the start of a request: `jq -r '.codex.standard' <this skill>/models.json`. Effort goes with the tier: `low` for fast, the config default for standard, `high` for reasoning.
+
+## Plan review panel
+
+**When:** a request with 3 or more tasks, any risk marker, a new page or flow, or the user asks for it. Skip for quick fixes.
+
+1. **Write the plan** to `$S/plan-<request>.md`: the request in the user's words, the task board, every brief in full. Never trimmed: a reviewer that sees a summary flags false gaps.
+2. **Two reviewers, same prompt** ([agents/plan-reviewer.md](agents/plan-reviewer.md)), read-only, in parallel: tier `fast` and tier `standard` of the **other** agent (Claude leads → Codex reviews; Codex leads → Claude reviews; Claude leads Claude → Claude subagents). The repo's standing rules go in as `[REPO_RULES]`.
+   - Codex: `codex exec -s read-only -m <tier model> -c model_reasoning_effort=<effort> -o "$S/plan-review-<tier>.md" - < prompt.md`
+   - Claude: the Agent tool with `model: <tier>`, or `claude -p --model <tier> --permission-mode plan`
+3. **Compare.** A finding in both reports at the same severity is accepted. A finding at different severities, or in only one report, is **contested**.
+4. **Juror** (only if something is contested): tier `reasoning`, prompt [agents/juror.md](agents/juror.md). Its rulings are final; `DROP` removes a finding.
+5. **Fail-closed:**
+   - a reviewer with no `FINDINGS:` line did not answer; one answered = carry on with a WARNING "partial panel"; none answered = **halt** and tell the user;
+   - the juror fails or has no `RULINGS:` line = every contested finding becomes a BLOCKER;
+   - an empty panel never reads as CLEAN.
+6. **Gate:** any BLOCKER → fix the plan and run the panel again; WARNINGS → fix or accept them in the report; CLEAN → dispatch. **3 rounds at most**; after that the user decides (go on with the issues noted, or stop).
+7. Write the verdict at the end of the plan file, so the next turn and the report can read it:
+   `{"verdict": "CLEAN|WARNINGS|BLOCKED|HALTED", "blockers": [], "warnings": [], "round": 1}`
+
+`--fast` (the user asks for a quicker review): the `fast` reviewer only, no juror; refused when the plan touches a risk marker.
 
 ## Task board
 
@@ -58,6 +91,16 @@ Report: files changed (one line each); checks run and their result; screenshot p
 
 ## Commands
 
+Pick the row of the roles switch:
+
+| Leader → coder | Code task | Follow-up | Review |
+| --- | --- | --- | --- |
+| claude → codex | the plugin or `codex exec` (below) | `--resume` / `codex exec resume` | `/codex:review` |
+| codex → claude | `claude -p --model <tier> --permission-mode acceptEdits --output-format json "<brief>"` in the repo or lane (the user approves it: it runs outside Codex's sandbox) | `claude -p --resume <session_id> "<fix>"` (`session_id` from the JSON) | `claude -p --model <tier> --permission-mode plan "<review brief>"` |
+| claude → claude | the Agent tool, `model: <tier>`, the brief as prompt; a lane: `isolation: "worktree"` | SendMessage to the same agent | a fresh subagent with the diff (not the coder) |
+
+### Codex as the coder
+
 Two bridges to the same local Codex (same install, login and `~/.codex/config.toml`). **Plugin first**; `codex exec` only where the plugin can't.
 
 **1. The OpenAI plugin `codex@openai-codex`** (app server: no new process per call, no quoting traps, background jobs with status and cancel).
@@ -83,7 +126,7 @@ codex exec resume <thread-id> -o "$S/<task>-2.md" "<what is wrong, file:line, wh
 - `-i` eats a prompt written after it: brief on stdin. With the prompt as an argument, close stdin (`< /dev/null`) or `codex exec` waits for input.
 - The thread id is `thread_id` of the `thread.started` line in the `--json` stream.
 - `codex exec` cancels any MCP tool that needs approval: tools Codex uses unattended must be `approval_mode = "approve"` (skill `claude-lead` › setup).
-- Effort: `high` for high risk, new screens, shared components, logic; `low` for quick fixes; else the config default. Model: the config default unless the user names one.
+- Model and effort by tier (Model tiers): `-m <model> -c model_reasoning_effort=<effort>`; the plugin takes `--model` / `--effort`. The user naming a model wins.
 
 ## Quick fixes
 

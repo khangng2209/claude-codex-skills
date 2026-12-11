@@ -1,0 +1,5 @@
+{
+  "_note": "Model tiers per agent. orchestration names tiers (fast / standard / reasoning), never models: change a model here only. Codex ids: ~/.codex/models_cache.json; Claude: haiku / sonnet / opus aliases.",
+  "claude": { "fast": "haiku", "standard": "sonnet", "reasoning": "opus" },
+  "codex": { "fast": "gpt-reserve", "standard": "gpt-6.2-sol", "reasoning": "gpt-6.2-astra" }
+}

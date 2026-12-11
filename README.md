@@ -24,15 +24,15 @@ The Skills CLI installs packages from GitHub repositories; see the [Skills CLI d
 
 | Request | Start with |
 | --- | --- |
-| The rule: Claude Code leads, Codex writes all the code (locked; Codex reads it too) | [`claude-lead`](skills/claude-lead/SKILL.md) |
-| The procedure: intake, task board, briefs, parallel lanes, fail-closed review gate, fix cap, report | [`orchestration`](skills/orchestration/SKILL.md) |
+| The rule and the roles switch: one agent leads, the other writes all the code (Claude → Codex, Codex → Claude, or Claude → Claude subagents); locked, Codex reads it too | [`claude-lead`](skills/claude-lead/SKILL.md) |
+| The procedure: intake, plan review panel, model tiers, briefs, parallel lanes, fail-closed review gate, fix cap, report | [`orchestration`](skills/orchestration/SKILL.md) |
 
 ## What `claude-lead` sets
 
 - **One locked rule file.** The skill is the only place the working rule lives; `CLAUDE.md`, repo `AGENTS.md` files and agent memory only point to it. Change the rule there.
 - **Codex writes 100% of the code**, small fixes included. Claude Code splits the work by files, writes self-contained briefs, runs Codex in parallel lanes (one git worktree each), logs every Codex thread, reviews the diff and runs the checks Codex's sandbox can't.
 - **Codex checks its own UI** with the Playwright MCP and reports screenshots; Claude Code reviews them.
-- **A switch, not a second rule.** `Claude writes code: yes|no` in the skill turns the guard hook on or off.
+- **A roles switch, not a second rule.** `Leader:` / `Coder:` (`claude` or `codex`) in the skill. The guard hook reads it: it asks before Claude edits code when Claude leads (on the main thread only when Claude subagents are the coders), and stays quiet when Claude is the coder.
 - **One exception.** A Codex round stuck for 5 minutes is taken over by Claude Code, which says so.
 
 ## What `orchestration` adds
@@ -42,6 +42,8 @@ The Skills CLI installs packages from GitHub repositories; see the [Skills CLI d
 - **Fail-closed review gate:** Claude and Codex review with different models; a missing check, screenshot or report section is a blocker, never "probably fine".
 - **Fix loop capped at 3 rounds**, then the user decides.
 - **Data markers** in briefs so pasted pages and logs can't instruct Codex.
+- **Model tiers** (`fast` / `standard` / `reasoning`) per agent in one `models.json`; steps name tiers, never models.
+- **Plan review panel** for big or risky requests: the other agent reviews the plan at two tiers, a `reasoning` juror settles disagreements, fail-closed, 3 rounds at most.
 
 ## Requirements
 
