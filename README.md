@@ -2,35 +2,26 @@
 
 Skills for running Claude Code and the OpenAI Codex CLI as one team: Claude Code plans, briefs, reviews and checks; Codex writes the code. Each package lives at `skills/<skill-name>/SKILL.md`, with UI metadata, references and scripts kept beside the entrypoint.
 
-## Install in one command
-
-```bash
-curl -fsSL https://raw.githubusercontent.com/khangng2209/claude-codex-skills/main/install.sh | bash
-```
-
-It clones this repo to `~/.claude-codex-skills` (re-run to update), links both skills into `~/.claude/skills`, makes Codex read the rule (`~/.codex/AGENTS.md`), registers the guard hook, adds the pointer lines to `~/.claude/CLAUDE.md`, installs the OpenAI Codex plugin, and adds the Playwright MCP to Codex. It moves anything it replaces to a `.bak-<time>` file, adds no permission rules, and prints what is left for you (`codex login`, `/codex:setup`).
-
-Check a machine any time (read-only, changes nothing): `curl -fsSL https://raw.githubusercontent.com/khangng2209/claude-codex-skills/main/install.sh | bash -s -- --doctor` (`--no-ping` skips the live calls, `--deep` also checks Codex in your Chrome). Each ✗ or ! comes with its fix.
-
-Options (after `bash -s --`): `--with-chrome` also lets Codex use your signed-in Chrome profile (needs the Playwright Extension; `--chrome-profile "Profile 1"` if it isn't `Default`), `--dry-run` shows what it would do.
-
-## Install with the Skills CLI
-
-List the packages in this repository:
-
-```bash
-npx skills add khangng2209/claude-codex-skills --list
-```
-
-Install the leader skill for Claude Code, for every project:
+## Install (one command)
 
 ```bash
 npx skills add khangng2209/claude-codex-skills --skill claude-lead --skill orchestration -g -a claude-code
 ```
 
-Then follow its one-time setup ([`skills/claude-lead/references/setup.md`](skills/claude-lead/references/setup.md)): Codex reads the same file through `~/.codex/AGENTS.md`, the OpenAI Codex plugin is the bridge, a hook guards the rule, and the Playwright MCP gives Codex a browser for its UI checks. Start a new agent session after installing so the skill catalog refreshes.
+That's all you run. Start a new Claude Code session: the first time `claude-lead` loads, Claude checks the machine (read-only) and, if anything is missing, asks you once to finish the setup, then does it itself: links so Codex reads the same rule (`~/.codex/AGENTS.md`), the guard hook, pointer lines in `~/.claude/CLAUDE.md`, the OpenAI Codex plugin, and the Playwright MCP for Codex. Anything it replaces is moved to a backup; it adds no permission rules. You're left only with what needs you: `codex login` if Codex isn't signed in, and `/reload-plugins` + `/codex:setup`.
 
-The Skills CLI installs packages from GitHub repositories; see the [Skills CLI documentation](https://www.skills.sh/docs/cli). The [skills.sh directory](https://skills.sh/) lists skills from public repositories as they are installed.
+(The Skills CLI only copies skill folders and can't run setup steps, so the installer ships inside the skill and Claude runs it on first use.)
+
+### Without an agent session
+
+The same installer as a shell command, and a read-only health check:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/khangng2209/claude-codex-skills/main/install.sh | bash                  # install or update
+curl -fsSL https://raw.githubusercontent.com/khangng2209/claude-codex-skills/main/install.sh | bash -s -- --doctor  # check only
+```
+
+Options (after `bash -s --`): `--with-chrome` lets Codex use your signed-in Chrome profile (needs the Playwright Extension; `--chrome-profile "Profile 1"` if it isn't `Default`), `--dry-run` shows what it would do; for `--doctor`, `--no-ping` skips the live calls and `--deep` also checks Codex in your Chrome.
 
 ## Choose the right entrypoint
 

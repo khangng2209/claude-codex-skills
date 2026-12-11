@@ -1,6 +1,6 @@
 # One-time setup on a machine
 
-**One command does steps 1–6** (and 7 with `--with-chrome`): `curl -fsSL https://raw.githubusercontent.com/khangng2209/claude-codex-skills/main/install.sh | bash`. The steps below are what it does, for doing it by hand.
+**You don't do these by hand:** after `npx skills add`, Claude runs the bundled installer ([../scripts/install.sh](../scripts/install.sh)) on first use (skill › First use on a machine), or run `curl -fsSL https://raw.githubusercontent.com/khangng2209/claude-codex-skills/main/install.sh | bash`. It does steps 1–6 (and 7 with `--with-chrome`); the steps below say what it does.
 
 Needs: Claude Code, Node.js 18.18+, the Codex CLI (`npm install -g @openai/codex@latest`, then `codex login`).
 

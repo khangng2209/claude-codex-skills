@@ -11,6 +11,17 @@ description: "LOCKED rule for every repo: one agent leads, the other writes 100%
 > - A repo may add its own specifics (brief rules, ports, env files, where tasks are logged), never a different rule of who codes.
 > - When the user changes the rule: edit **this file** (and the "Rule history" at the bottom), in the same turn. No temporary notes elsewhere.
 
+## First use on a machine (setup finishes itself)
+
+`npx skills add` only copies this folder; the installer ships inside it ([scripts/install.sh](scripts/install.sh)). The first time this skill loads in a session on a machine (Claude, before any other step):
+
+1. Run the read-only check: `bash <this skill>/scripts/install.sh --doctor --no-ping`.
+2. All ✓ (warnings are fine): go on; don't run it again this session.
+3. Any ✗ in links, hook, settings, plugin or Codex config: ask the user **once**, in one line: "Finish setting up claude-lead on this machine (links for Codex, the guard hook, the Codex plugin, Codex's browser)? It moves anything it replaces to a backup." On yes run `bash <this skill>/scripts/install.sh` (add `--with-chrome` only if the user wants Codex in their signed-in Chrome), then the check again, and tell the user only what is left for them (`codex login`, `/reload-plugins` and `/codex:setup`, the Chrome token). If running it is refused, give the user that one command to run.
+4. ✗ in tools or sign-in: follow [references/troubleshooting.md](references/troubleshooting.md) (sign-in without the terminal).
+
+Codex reading this file skips this section.
+
 ## Roles (the switch)
 
 Leader: claude

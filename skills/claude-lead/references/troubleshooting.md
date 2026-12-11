@@ -12,7 +12,7 @@ Read at the start of a led request (orchestration › Intake runs the preflight)
 | Claude CLI answers (only when Claude is the coder or a reviewer through `claude -p`) | `claude -p --model haiku "Reply OK"` | `OK` |
 | Codex reaches the user's Chrome (only when a signed-in page is in the plan) | a read-only `playwright-chrome` task: open the page, report the signed-in user | the user's account |
 
-The same checks, and more (links, hook, roles, plugin, Codex config, risky Codex rules), run in one read-only command: `bash ~/.claude/skills/claude-lead/../../install.sh --doctor` from a clone, or the README's `curl … | bash -s -- --doctor`.
+The same checks, and more (links, hook, roles, plugin, Codex config, risky Codex rules), run in one read-only command: `bash ~/.claude/skills/claude-lead/scripts/install.sh --doctor`.
 
 A failed check is fixed **before** dispatch, with the table below. Never dispatch into a broken bridge and call the empty result "clean".
 
