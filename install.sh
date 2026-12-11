@@ -4,11 +4,15 @@ set -euo pipefail
 usage() {
     cat <<'HELP'
 Usage: bash install.sh [--dry-run] [--with-chrome] [--chrome-profile <folder>]
+       bash install.sh --doctor [--no-ping] [--deep]
        curl -fsSL https://raw.githubusercontent.com/khangng2209/claude-codex-skills/main/install.sh | bash -s -- [options]
 
   --dry-run                  Show planned actions without making changes.
   --with-chrome              Add the Playwright MCP for your Chrome profile.
   --chrome-profile <folder>  Chrome profile folder (default: Default).
+  --doctor                   Check the existing setup without installing anything.
+  --no-ping                  Skip the Codex and Claude reply checks in doctor mode.
+  --deep                     Also test the Chrome extension in doctor mode.
   --help                     Show this help.
 
 Set CLAUDE_CODEX_SKILLS_DIR to use a different checkout location.
@@ -18,10 +22,16 @@ HELP
 dry_run=0
 with_chrome=0
 chrome_profile=Default
+doctor=0
+no_ping=0
+deep=0
 while (( $# )); do
     case "$1" in
         --dry-run) dry_run=1; shift ;;
         --with-chrome) with_chrome=1; shift ;;
+        --doctor) doctor=1; shift ;;
+        --no-ping) no_ping=1; shift ;;
+        --deep) deep=1; shift ;;
         --chrome-profile)
             if [[ $# -lt 2 || -z "$2" || "$2" == --* ]]; then
                 printf '%s\n' 'Error: --chrome-profile needs a folder name.' >&2
@@ -38,7 +48,23 @@ while (( $# )); do
     esac
 done
 
-for executable in git python3; do
+if (( ! doctor && (no_ping || deep) )); then
+    printf '%s\n' 'Error: --no-ping and --deep require --doctor.' >&2
+    exit 2
+fi
+
+if (( doctor )) && ! command -v python3 >/dev/null 2>&1; then
+    printf '%s\n' '✗ 1. Tools — python3 is missing. Fix: install Python 3 to run the remaining checks.' \
+        '0 ok, 0 warnings, 1 broken' \
+        "More fixes: ${HOME}/.claude/skills/claude-lead/references/troubleshooting.md"
+    exit 1
+fi
+
+required=(python3)
+if (( ! doctor )); then
+    required=(git python3)
+fi
+for executable in "${required[@]}"; do
     if ! command -v "$executable" >/dev/null 2>&1; then
         printf 'Error: %s is required. Install it and rerun the installer.\n' "$executable" >&2
         exit 1
@@ -46,13 +72,15 @@ for executable in git python3; do
 done
 
 : "${HOME:?Set HOME before running the installer}"
-exec python3 - "$dry_run" "$with_chrome" "$chrome_profile" <<'PYTHON'
+exec python3 - "$dry_run" "$with_chrome" "$chrome_profile" "$doctor" "$no_ping" "$deep" <<'PYTHON'
+import ast
 import datetime
 import json
 import os
 import re
 import shlex
 import shutil
+import signal
 import stat
 import subprocess
 import sys
@@ -401,6 +429,391 @@ def configure_mcp(npx_ready):
         report(step, name, status, detail)
 
 
+def doctor_text(path):
+    try:
+        return path.read_text(encoding="utf-8")
+    except (OSError, ValueError):
+        return None
+
+
+def json_object(text):
+    try:
+        value = json.loads(text or "")
+    except ValueError:
+        return None
+    return value if isinstance(value, dict) else None
+
+
+def table(parent, name):
+    value = parent.get(name)
+    return value if isinstance(value, dict) else {}
+
+
+def doctor_command(args, timeout=10, payload=None):
+    try:
+        with subprocess.Popen(
+            args, start_new_session=True,
+            stdin=subprocess.PIPE if payload is not None else subprocess.DEVNULL,
+            stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+            text=True, encoding="utf-8", errors="replace",
+        ) as process:
+            try:
+                output, errors = process.communicate(payload, timeout=timeout)
+            except subprocess.TimeoutExpired:
+                try:
+                    os.killpg(process.pid, signal.SIGKILL)
+                except ProcessLookupError:
+                    pass
+                try:
+                    process.communicate(timeout=5)
+                except subprocess.TimeoutExpired:
+                    pass
+                return False, "", ""
+            return process.returncode == 0, output, errors
+    except OSError:
+        return False, "", ""
+
+
+def doctor_tools(emit):
+    install = {
+        "git": "install Git with your package manager",
+        "python3": "install Python 3 with your package manager",
+        "node": "install Node.js 18.18 or newer, e.g. `nvm install 22`",
+        "npx": "install Node.js with npm and npx, e.g. `nvm install 22`",
+        "claude": "run `npm install -g @anthropic-ai/claude-code`",
+        "codex": "run `npm install -g @openai/codex@latest`",
+    }
+    paths, versions, fixes = {}, [], []
+    for name, fix in install.items():
+        path = shutil.which(name)
+        if not path:
+            versions.append(f"{name} missing")
+            fixes.append(fix)
+            continue
+        paths[name] = os.path.abspath(path)
+        ok, stdout, stderr = doctor_command([paths[name], "--version"])
+        first = next(iter((stdout or stderr).splitlines()), "")
+        # Only display version data, even if a wrapper emits unexpected diagnostics.
+        version = re.fullmatch(
+            r"(?:(?:git version|Python|node|npx|claude|codex(?:-cli)?) )?"
+            r"v?(\d+)\.(\d+)(?:\.\d+)?(?:[.a-zA-Z0-9+-]*)"
+            r"(?: \((?:Claude Code|Apple Git-\d+(?:\.\d+)*)\))?", first.strip(),
+        )
+        if not ok or not version:
+            versions.append(f"{name} version unavailable")
+            fixes.append(fix)
+        else:
+            versions.append(f"{name} {first.strip()}")
+            if name == "node" and tuple(map(int, version.groups())) < (18, 18):
+                fixes.append(fix)
+    emit("1", "Tools", "broken" if fixes else "ok", ", ".join(versions), "; ".join(fixes))
+    return paths
+
+
+def doctor_codex_exec(codex, output, prompt, timeout):
+    ok, _, _ = doctor_command(
+        [codex, "exec", "--skip-git-repo-check", "-s", "read-only",
+         "-c", "model_reasoning_effort=low", "-o", str(output), prompt],
+        timeout=timeout,
+    )
+    return ok, doctor_text(output) or ""
+
+
+def doctor_claude_identity(status):
+    email = status.get("email") or status.get("emailAddress")
+    masked = "account unavailable"
+    if isinstance(email, str):
+        match = re.fullmatch(r"([\w.+-]+)@([a-zA-Z0-9-]+(?:\.[a-zA-Z0-9-]+)*)", email)
+        if match:
+            local, domain = match.groups()
+            masked = f"{local[:4]}…@{domain}"
+    plan = status.get("subscriptionType") or status.get("planTier")
+    if isinstance(plan, str) and re.fullmatch(
+        r"(?:pro|free|team|enterprise|max(?:[_-]?(?:5x|20x))?|api|unknown|tier[_-]?[1-5])",
+        plan, re.IGNORECASE,
+    ):
+        masked += f", plan {plan}"
+    else:
+        masked += ", plan unavailable"
+    return masked + " (must be the same account your Claude app uses)"
+
+
+def doctor_auth_and_replies(emit, paths, scratch, no_ping):
+    codex, claude = paths.get("codex"), paths.get("claude")
+    if codex:
+        ok, output, errors = doctor_command([codex, "login", "status"])
+        signed_in = ok and re.search(r"(?im)^\s*logged in\b", output + "\n" + errors)
+        emit("2", "Codex sign-in", "ok" if signed_in else "broken",
+             "Logged in" if signed_in else "login could not be confirmed",
+             "run `codex login` (opens the browser; pick your account)")
+    else:
+        emit("2", "Codex sign-in", "broken", "CLI missing", "install Codex, then run `codex login`")
+
+    if not no_ping:
+        ok, reply = doctor_codex_exec(
+            codex, scratch / "codex.txt", "Reply exactly: OK", 180
+        ) if codex else (False, "")
+        answered = ok and bool(re.search(r"\bOK\b", reply))
+        emit("3", "Codex reply", "ok" if answered else "broken", "OK" if answered else "no OK reply",
+             "install Codex if missing, check sign-in and network access, then rerun doctor")
+
+    if claude:
+        ok, output, _ = doctor_command([claude, "auth", "status"])
+        status = json_object(output) or {}
+        if ok and status.get("loggedIn") is True:
+            emit("4", "Claude sign-in", "ok", doctor_claude_identity(status))
+        else:
+            emit("4", "Claude sign-in", "broken", "login could not be confirmed",
+                 "run `claude auth login` with the account your Claude app uses")
+    else:
+        emit("4", "Claude sign-in", "broken", "CLI missing", "install Claude Code, then run `claude auth login`")
+
+    if not no_ping:
+        ok, output, errors = doctor_command(
+            [claude, "-p", "--model", "haiku", "Reply exactly: OK"], timeout=180,
+        ) if claude else (False, "", "")
+        if re.search(r"subscription|payment", output + "\n" + errors, re.IGNORECASE):
+            emit("5", "Claude reply", "broken", "subscription or payment issue",
+                 "the terminal is signed in to another account or its billing is due: run "
+                 "`claude auth logout` then `claude auth login` and pick the account your app uses, "
+                 "or pay at https://claude.ai/settings/billing")
+        else:
+            answered = ok and bool(re.search(r"\bOK\b", output))
+            emit("5", "Claude reply", "ok" if answered else "broken", "OK" if answered else "no OK reply",
+                 "install Claude Code if missing, check sign-in and network access, then rerun doctor")
+
+
+def doctor_hook_decision(hook, file_path, agent_id=None):
+    payload = {"tool_name": "Edit", "tool_input": {"file_path": file_path}}
+    if agent_id:
+        payload["agent_id"] = agent_id
+    ok, output, _ = doctor_command([str(hook)], payload=json.dumps(payload))
+    if not ok:
+        return "failed"
+    if not output.strip():
+        return "pass"
+    detail = table(json_object(output) or {}, "hookSpecificOutput")
+    return "ask" if detail.get("permissionDecision") == "ask" else "invalid output"
+
+
+def doctor_links_roles_and_hook(emit):
+    lead = claude_dir / "skills" / "claude-lead" / "SKILL.md"
+    orch = claude_dir / "skills" / "orchestration" / "SKILL.md"
+    agents = codex_dir / "AGENTS.md"
+    hook = claude_dir / "hooks" / "codex-writes-code.py"
+    try:
+        agents_match = agents.is_file() and agents.resolve() == lead.resolve()
+    except (OSError, RuntimeError):
+        agents_match = False
+    hook_ready = hook.is_file() and os.access(hook, os.X_OK)
+    issues = [message for ok, message in (
+        (lead.is_file(), "claude-lead skill missing"),
+        (orch.is_file(), "orchestration skill missing"),
+        (agents_match, "AGENTS.md does not resolve to claude-lead"),
+        (hook_ready, "hook missing or not executable"),
+    ) if not ok]
+    emit("6", "Links", "broken" if issues else "ok",
+         ", ".join(issues) if issues else "skills, AGENTS.md and executable hook resolve",
+         "re-run the installer")
+
+    contents = doctor_text(lead) or ""
+    roles = {}
+    for role in ("Leader", "Coder", "Worker"):
+        match = re.search(rf"^{role}:[ \t]*(claude|codex)[ \t]*$", contents, re.MULTILINE)
+        roles[role] = match.group(1) if match else None
+    leader, coder = roles["Leader"], roles["Coder"]
+    severity = "broken" if not (leader and coder) else "warning" if not roles["Worker"] else "ok"
+    emit("7", "Roles", severity, ", ".join(f"{role}: {value or 'missing'}" for role, value in roles.items()),
+         "ask the agent to change roles; it sets them by questionnaire")
+    return hook, hook_ready, leader, coder
+
+
+def doctor_hook_settings_and_plugin(emit, hook, hook_ready, leader, coder):
+    expected = (
+        "ask" if coder == "codex" or leader == coder == "claude" else "pass",
+        "pass",
+        "ask" if coder == "codex" else "pass",
+    )
+    if hook_ready and leader and coder:
+        actual = (
+            doctor_hook_decision(hook, "/x/src/a.tsx"),
+            doctor_hook_decision(hook, "/x/README.md"),
+            doctor_hook_decision(hook, "/x/src/a.tsx", "a1"),
+        )
+        emit("8", "Hook behaviour", "ok" if actual == expected else "broken",
+             f"TSX main {actual[0]}, README {actual[1]}, TSX subagent {actual[2]}",
+             "re-run the installer and verify the hook matches the configured roles")
+    else:
+        emit("8", "Hook behaviour", "broken", "hook or required roles unavailable",
+             "re-run the installer and restore the Leader and Coder roles")
+
+    settings = json_object(doctor_text(claude_dir / "settings.json"))
+    pre_tool = table(settings or {}, "hooks").get("PreToolUse")
+    installed = False
+    if isinstance(pre_tool, list):
+        for entry in pre_tool:
+            hooks = entry.get("hooks") if isinstance(entry, dict) else None
+            for item in hooks if isinstance(hooks, list) else ():
+                command = item.get("command") if isinstance(item, dict) else None
+                if isinstance(command, str):
+                    try:
+                        installed |= command == str(hook) or shlex.split(command) == [str(hook)]
+                    except ValueError:
+                        continue
+    emit("9", "Claude settings", "ok" if installed else "broken",
+         "PreToolUse hook registered" if installed else "invalid JSON or PreToolUse hook missing",
+         "re-run the installer")
+
+    pointers = "claude-lead" in (doctor_text(claude_dir / "CLAUDE.md") or "")
+    emit("10", "Claude rules", "ok" if pointers else "warning",
+         "claude-lead pointer present" if pointers else "claude-lead pointer missing", "re-run the installer")
+
+    registry = json_object(doctor_text(claude_dir / "plugins" / "installed_plugins.json")) or {}
+    enabled = table(settings or {}, "enabledPlugins").get(PLUGIN) is not False
+    present = PLUGIN in table(registry, "plugins")
+    emit("11", "Claude plugin", "ok" if present and enabled else "broken",
+         f"{PLUGIN} installed and enabled" if present and enabled else f"{PLUGIN} missing or disabled",
+         "re-run the installer, then `/reload-plugins` and `/codex:setup` in Claude Code")
+
+
+def doctor_mcp(emit):
+    content = doctor_text(codex_dir / "config.toml")
+    if content is None:
+        emit("12", "Codex config", "broken", "config.toml missing or unreadable", "re-run the installer")
+        return
+    if tomllib is None:
+        emit("12", "Codex config", "warning", "TOML validation unavailable", "install Python 3.11 or newer")
+        return
+    try:
+        config = tomllib.loads(content)
+    except ValueError:
+        emit("12", "Codex config", "broken", "config.toml does not parse", "fix the TOML or restore a backup")
+        return
+    servers = table(config, "mcp_servers")
+    tools = table(table(servers, "playwright"), "tools")
+    approved = all(
+        table(tools, tool).get("approval_mode") == "approve"
+        for tool in ("browser_navigate", "browser_take_screenshot")
+    )
+    details = ["headless Playwright approvals present" if approved else "headless Playwright approvals missing"]
+    fixes = [] if approved else ["re-run the installer or restore the two approvals in config.toml"]
+    severity = "ok" if approved else "broken"
+    has_chrome = "playwright-chrome" in servers
+    if has_chrome:
+        chrome = table(servers, "playwright-chrome")
+        args = chrome.get("args")
+        profile = None
+        if isinstance(args, list):
+            for flag, value in zip(args, args[1:]):
+                if flag == "--profile-dir-name" and isinstance(value, str):
+                    profile = value
+                    break
+            if profile is None:
+                profile = next((arg.partition("=")[2] for arg in args if isinstance(arg, str)
+                                and arg.startswith("--profile-dir-name=")), None)
+        token = table(chrome, "env").get("PLAYWRIGHT_MCP_EXTENSION_TOKEN")
+        token = token if isinstance(token, str) and token.strip() else None
+        profile_display = json.dumps(profile) if profile and not (token and token in profile) else "unavailable"
+        details.append(f"Chrome profile {profile_display}")
+        if not token:
+            details.append("extension token missing")
+            fixes.append("click Allow on each connect, or add the token")
+            if severity == "ok":
+                severity = "warning"
+    emit("12", "Codex config", severity, ", ".join(details), "; ".join(fixes))
+    return has_chrome
+
+
+def doctor_chrome(emit, codex, scratch):
+    fix = "install the Playwright Extension in that Chrome profile and click Allow"
+    if not codex:
+        emit("12b", "Chrome extension", "broken", "Codex CLI missing", "install Codex, then " + fix)
+        return
+    ok, reply = doctor_codex_exec(
+        codex, scratch / "chrome.txt",
+        "Use only the MCP server playwright-chrome: open https://example.com in a new tab, "
+        "reply with the page title only, then close only that tab.", 240,
+    )
+    if ok and "Example Domain" in reply:
+        emit("12b", "Chrome extension", "ok", "Example Domain")
+    else:
+        first = next(iter(reply.splitlines()), "").strip()
+        # Model replies may contain browser data or credentials. Only show known
+        # harmless diagnostics verbatim.
+        safe_replies = {"Access denied", "Connection refused", "Connection timed out",
+                        "Extension not connected", "No response", "Timed out", "No browser connected",
+                        "Could not connect to the extension", "Could not connect to Chrome"}
+        diagnostic = first if first in safe_replies else "[redacted]" if first else "[no reply]"
+        emit("12b", "Chrome extension", "broken", f"reply first line: {diagnostic}", fix)
+
+
+def doctor_risky_rules(emit):
+    found = False
+    for path in sorted((codex_dir / "rules").glob("*.rules")):
+        content = doctor_text(path)
+        try:
+            syntax = ast.parse(content) if content is not None else None
+        except (ValueError, SyntaxError):
+            syntax = None
+        if syntax is None:
+            emit("13", "Codex rules", "warning", f"could not scan {path}", "check that the rules file is readable and valid")
+            found = True
+            continue
+        calls = (node for node in ast.walk(syntax) if isinstance(node, ast.Call)
+                 and isinstance(node.func, ast.Name) and node.func.id == "prefix_rule")
+        for call in sorted(calls, key=lambda node: node.lineno):
+            options = {kw.arg: kw.value for kw in call.keywords}
+            try:
+                decision = ast.literal_eval(options["decision"])
+                pattern = ast.literal_eval(options["pattern"])
+            except (KeyError, ValueError, SyntaxError):
+                continue
+            if decision != "allow" or not isinstance(pattern, (list, tuple)):
+                continue
+            choices = [part if isinstance(part, (list, tuple)) else [part] for part in pattern]
+            pushes = len(choices) >= 2 and "git" in choices[0] and "push" in choices[1]
+            targets = any(
+                isinstance(word, str) and re.search(r"(?:^|/)(?:main|release|deploy)(?:$|/)", word)
+                for part in choices for word in part
+            )
+            if pushes or targets:
+                emit("13", "Codex rules", "warning", f"{path}:{call.lineno}",
+                     "Codex can run this without asking; remove the line if you don't want that")
+                found = True
+    if not found:
+        emit("13", "Codex rules", "ok", "no matching allow rules")
+
+
+def doctor(no_ping, deep):
+    counts = {"ok": 0, "warning": 0, "broken": 0}
+    symbols = {"ok": "✓", "warning": "!", "broken": "✗"}
+
+    def emit(step, label, status, detail, fix=""):
+        counts[status] += 1
+        suffix = f" Fix: {fix}." if status != "ok" else ""
+        print(f"{symbols[status]} {step}. {label} — {status}: {detail}.{suffix}", flush=True)
+
+    with tempfile.TemporaryDirectory(prefix="claude-codex-doctor-") as temp:
+        scratch = Path(temp).resolve()
+        paths = doctor_tools(emit)
+        doctor_auth_and_replies(emit, paths, scratch, no_ping)
+        hook_check = doctor_links_roles_and_hook(emit)
+        doctor_hook_settings_and_plugin(emit, *hook_check)
+        has_chrome = doctor_mcp(emit)
+        if deep and has_chrome:
+            doctor_chrome(emit, paths.get("codex"), scratch)
+        doctor_risky_rules(emit)
+    print(f"{counts['ok']} ok, {counts['warning']} warnings, {counts['broken']} broken")
+    if counts["warning"] or counts["broken"]:
+        lead = claude_dir / "skills" / "claude-lead"
+        try:
+            lead = lead.resolve()
+        except (OSError, RuntimeError):
+            pass
+        print(f"More fixes: {lead / 'references' / 'troubleshooting.md'}")
+    return int(counts["broken"] > 0)
+
+
 def main():
     ok, version = run("node", "--version", timeout=10)
     match = re.fullmatch(r"v?(\d+)\.(\d+)\.\d+", version.strip()) if ok else None
@@ -474,6 +887,8 @@ def main():
 
 
 try:
+    if sys.argv[4] == "1":
+        sys.exit(doctor(sys.argv[5] == "1", sys.argv[6] == "1"))
     main()
 except (OSError, ValueError) as error:
     # Avoid exception details that could include user config values.

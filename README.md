@@ -10,6 +10,8 @@ curl -fsSL https://raw.githubusercontent.com/khangng2209/claude-codex-skills/mai
 
 It clones this repo to `~/.claude-codex-skills` (re-run to update), links both skills into `~/.claude/skills`, makes Codex read the rule (`~/.codex/AGENTS.md`), registers the guard hook, adds the pointer lines to `~/.claude/CLAUDE.md`, installs the OpenAI Codex plugin, and adds the Playwright MCP to Codex. It moves anything it replaces to a `.bak-<time>` file, adds no permission rules, and prints what is left for you (`codex login`, `/codex:setup`).
 
+Check a machine any time (read-only, changes nothing): `curl -fsSL https://raw.githubusercontent.com/khangng2209/claude-codex-skills/main/install.sh | bash -s -- --doctor` (`--no-ping` skips the live calls, `--deep` also checks Codex in your Chrome). Each ✗ or ! comes with its fix.
+
 Options (after `bash -s --`): `--with-chrome` also lets Codex use your signed-in Chrome profile (needs the Playwright Extension; `--chrome-profile "Profile 1"` if it isn't `Default`), `--dry-run` shows what it would do.
 
 ## Install with the Skills CLI
