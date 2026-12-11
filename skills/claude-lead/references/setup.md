@@ -20,10 +20,11 @@ ln -sfn "<clone>/skills/orchestration" ~/.claude/skills/orchestration
 ## 2. Codex reads the same file
 
 ```bash
+[ -e ~/.codex/AGENTS.md ] && [ ! -L ~/.codex/AGENTS.md ] && mv ~/.codex/AGENTS.md ~/.codex/AGENTS.md.bak-"$(date +%Y%m%d-%H%M%S)"
 ln -sfn ~/.claude/skills/claude-lead/SKILL.md ~/.codex/AGENTS.md
 ```
 
-(If `~/.codex/AGENTS.md` already has your own global rules, move them into a repo's `AGENTS.md` first: the symlink replaces it.)
+An existing `~/.codex/AGENTS.md` (your own global Codex rules) is moved to a dated backup first, never overwritten; the installer does the same. Move anything you still want from it into a repo's `AGENTS.md`.
 
 ## 3. Point Claude Code at the skill
 

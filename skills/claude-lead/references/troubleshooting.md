@@ -30,7 +30,7 @@ The user only picks an account and clicks **Authorize** in the browser; the agen
 5. The browser opens in the user's default Chrome profile, which may be signed in to a different account: tell the user to switch accounts on that page if it shows the wrong one.
 6. Re-run the preflight row; report pass or the exact error.
 
-The agent never types a password, a one-time code or a token, and never reads one back.
+The agent never types a password, a one-time code or a token, and never reads one back. Files that hold one (`~/.codex/config.toml` once it has the Chrome token, `~/.codex/auth.json`, Claude's credentials) are never opened or edited by an agent: the installer and `--doctor` only parse them and report a line number; the user makes any change by hand.
 
 ## Known failures
 
@@ -47,7 +47,7 @@ The agent never types a password, a one-time code or a token, and never reads on
 | Codex can't launch Chromium (`bootstrap_check_in … Permission denied`) | sandbox | use the Playwright MCP, not a Playwright script | — |
 | `playwright-chrome`: "Playwright Extension not found in … /Default" | extension missing in that profile, or the wrong profile folder | check `--profile-dir-name` against `chrome://version` › Profile Path | installs the Playwright Extension in that profile |
 | `playwright-chrome`: "did not connect within 30s" | no token, nobody clicked Allow | ask the user to click **Allow** when the connect page opens | copies the token from the extension into `~/.codex/config.toml` (quoted) |
-| Codex config fails to load after a manual edit | an unquoted value (e.g. the token) | validate the TOML; fix quoting without printing the value | — |
+| Codex config fails to load after a manual edit | an unquoted value (e.g. the token) | run `install.sh --doctor --no-ping` and tell the user the line it names; never open, print or edit `~/.codex/config.toml` while it holds a token | puts the value in double quotes on that line |
 | ChatGPT extension: "browser access host is unavailable" | that bridge serves only Codex runs inside the ChatGPT app | use `playwright-chrome` | — |
 | Claude Code: a new allow rule or a hook change is refused ("Undermining Oversight") | agents may not widen their own permissions | say what rule and why, and stop | adds it in `~/.claude/settings.json` if they want it |
 

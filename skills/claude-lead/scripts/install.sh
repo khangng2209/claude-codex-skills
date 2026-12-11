@@ -690,8 +690,22 @@ def doctor_mcp(emit):
         return
     try:
         config = tomllib.loads(content)
-    except ValueError:
-        emit("12", "Codex config", "broken", "config.toml does not parse", "fix the TOML or restore a backup")
+    except tomllib.TOMLDecodeError as error:
+        line = getattr(error, "lineno", None)
+        if line is None:
+            # Older tomllib versions expose the position only in the message.
+            message = str(error)
+            match = re.search(r"\(at line ([0-9]+), column [0-9]+\)$", message)
+            if match:
+                line = int(match.group(1))
+            elif message.endswith("(at end of document)"):
+                line = content.count("\n") + 1
+        detail = "config.toml does not parse"
+        fix = "fix the TOML or restore a backup"
+        if line is not None:
+            detail += f" at line {line}"
+            fix = "put the value on that line in double quotes, or restore a backup"
+        emit("12", "Codex config", "broken", detail, fix)
         return
     servers = table(config, "mcp_servers")
     tools = table(table(servers, "playwright"), "tools")
